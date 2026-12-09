@@ -11,7 +11,8 @@ namespace TerminalUI::Timing {
 
 enum Stage { Frame, TerminalSize, Compose, LayoutSizes, Fill, Blit, SetBlock,
              Normalize, TextWidth, Diff, Encode, Write, Flush, Save,
-             CopyInterval, BlockCopy, BlockCrop, BlockPush, BufferReplace, Count };
+             CopyInterval, BlockCopy, BlockCrop, BlockPush, FindBlock,
+             Erase, Insert, Count };
 struct Sample {
     std::uint64_t calls = 0;
     double inclusive = 0;
@@ -70,7 +71,7 @@ inline void finish(int width, int height, bool full) {
     constexpr std::array names{"frame", "terminal_size", "compose", "layout_sizes",
         "fill", "blit", "set_block", "normalize", "text_width", "diff",
         "encode", "write", "flush", "save", "copy_interval", "block_copy",
-        "block_crop", "block_push", "buffer_replace"};
+        "block_crop", "block_push", "find_block", "erase", "insert"};
     ++frame;
     for (int i = 0; i < Count; ++i) {
         const auto& s = samples[i];

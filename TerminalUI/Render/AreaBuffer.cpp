@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -76,14 +77,24 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     const int width =
         std::min({block.getWidth(), size.w - pos.x, maxSize.value_or(size.w)});
     if (width <= 0) return true;
-    Cursor cursor = findBlock(pos);
-    const size_t cursorIdx = cursor.blockIdx;
+    const Cursor cursor = [&] {
+        Timing::Scope timing(Timing::FindBlock);
+        return findBlock(pos);
+    }();
     if (cursor.blockIdx == buf.size()) return false;
 
-    if (cursor.offset > 0) {
-        buf[cursor.blockIdx].takeLeft(cursor.offset);
-        ++cursor.blockIdx;
+    const size_t hit = cursor.blockIdx;
+    const int hitWidth = buf[hit].getWidth();
+
+    // 定位覆盖区间的末块，并算出其右侧需要保留的宽度
+    size_t endIdx = hit;
+    int remaining = width - (hitWidth - cursor.offset);
+    while (remaining > 0 && endIdx + 1 < buf.size()) {
+        const int blockWidth = buf[++endIdx].getWidth();
+        remaining -= blockWidth;
     }
+    const int tailWidth = remaining < 0 ? -remaining : 0;
+
     RenderBlock part = [&] {
         Timing::Scope timing(Timing::BlockCopy);
         return block;
@@ -92,28 +103,36 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
         Timing::Scope timing(Timing::BlockCrop);
         part.takeMid(0, width);
     }
-    const int writtenWidth = part.getWidth();
-    const size_t rightIdx = cursorIdx + 1;
-    int rightOffset = 0;
-    size_t eraseEnd = rightIdx;
-    int remaining = writtenWidth;
-    while (remaining > 0 && eraseEnd < buf.size()) {
-        const int blockWidth = buf[eraseEnd].getWidth();
-        if (remaining < blockWidth) {
-            rightOffset = remaining;
-            remaining = 0;
-        } else {
-            remaining -= blockWidth;
-            ++eraseEnd;
-        }
+
+    if (cursor.offset == 0 && endIdx == hit && tailWidth == 0) {
+        buf[hit] = std::move(part);
+        return true;
     }
-    if (rightOffset > 0)
-        buf[eraseEnd].takeRight(buf[eraseEnd].getWidth() - rightOffset);
-    buf.insert(buf.begin() + static_cast<std::ptrdiff_t>(cursorIdx),
-               std::move(part));
-    const size_t eraseBegin = cursorIdx + 1;
-    buf.erase(buf.begin() + static_cast<std::ptrdiff_t>(eraseBegin),
-              buf.begin() + static_cast<std::ptrdiff_t>(eraseEnd + (rightOffset > 0)));
+
+    std::vector<RenderBlock> pieces;
+    pieces.reserve(2);
+    pieces.push_back(std::move(part));
+    if (tailWidth > 0) {
+        RenderBlock tail = buf[endIdx];
+        tail.takeRight(tailWidth);
+        pieces.push_back(std::move(tail));
+    }
+    // 命中块左侧 [0, offset) 原样保留
+    if (cursor.offset > 0) buf[hit].takeLeft(cursor.offset);
+
+    const size_t insertPos = hit + (cursor.offset > 0 ? 1 : 0);
+    const size_t eraseEnd = endIdx + 1;
+    {
+        Timing::Scope timing(Timing::Erase);
+        buf.erase(buf.begin() + static_cast<std::ptrdiff_t>(insertPos),
+                  buf.begin() + static_cast<std::ptrdiff_t>(eraseEnd));
+    }
+    {
+        Timing::Scope timing(Timing::Insert);
+        buf.insert(buf.begin() + static_cast<std::ptrdiff_t>(insertPos),
+                   std::make_move_iterator(pieces.begin()),
+                   std::make_move_iterator(pieces.end()));
+    }
     return true;
 }
 
