@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(DSCPSAV LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+endif()
+
+add_library(terminalui STATIC
+    TerminalUI/Render/RenderBlock.cpp
+    TerminalUI/Render/SystemInterface.cpp
+    TerminalUI/Render/AreaBuffer.cpp
+    TerminalUI/Render/Renderer.cpp
+)
+target_include_directories(terminalui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/TerminalUI)
+
+add_executable(dscpsav UserInterface/MainPage.cpp)
+target_link_libraries(dscpsav PRIVATE terminalui)
+
+if(MSVC)
+    target_compile_options(terminalui PRIVATE /W4)
+    target_compile_options(dscpsav PRIVATE /W4)
+else()
+    target_compile_options(terminalui PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(dscpsav PRIVATE -Wall -Wextra -Wpedantic)
+endif()

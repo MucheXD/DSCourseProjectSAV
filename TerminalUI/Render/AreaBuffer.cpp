@@ -1,0 +1,206 @@
+#include "AreaBuffer.hpp"
+
+#include <algorithm>
+#include <cassert>
+#include <stdexcept>
+#include <utility>
+
+namespace TerminalUI {
+
+namespace {
+// Advance a block index and its starting column to contain position.
+void seekBlock(const std::vector<RenderBlock>& blocks, int position,
+               size_t& index, int& start) {
+    while (index < blocks.size() &&
+           position >= start + blocks[index].getWidth())
+        start += blocks[index++].getWidth();
+}
+}  // namespace
+
+AreaBuffer::AreaBuffer(Size sz) : size(sz) {
+    if (sz.w < 0 || sz.h < 0) throw std::invalid_argument("negative area size");
+    for (int y = 0; y < sz.h && sz.w > 0; ++y) {
+        RenderBlock space;
+        space.setSpace(sz.w);
+        buf.push_back(space);
+    }
+}
+
+void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int begin,
+                              int end) const {
+    int x = 0;
+    for (const auto& block : buf) {
+        const int next = x + block.getWidth();
+        const int left = std::max(begin, x);
+        const int right = std::min(end, next);
+        if (left < right) {
+            RenderBlock part = block;
+            part.takeMid(left - x, right - x);
+            out.push_back(std::move(part));
+        }
+        x = next;
+        if (x >= end) break;
+    }
+}
+
+bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
+                          std::optional<int> maxSize) {
+    if (pos.x < 0 || pos.x >= size.w || pos.y < 0 || pos.y >= size.h ||
+        (maxSize && *maxSize < 0))
+        return false;
+    assert(block.getText().find('\n') == std::string::npos);
+    const int width =
+        std::min({block.getWidth(), size.w - pos.x, maxSize.value_or(size.w)});
+    if (width <= 0) return true;
+    const int begin = pos.y * size.w + pos.x;
+    std::vector<RenderBlock> replacement;
+    copyInterval(replacement, 0, begin);
+    RenderBlock part = block;
+    part.takeMid(0, width);
+    replacement.push_back(std::move(part));
+    copyInterval(replacement, begin + width, size.w * size.h);
+    buf = std::move(replacement);
+    return true;
+}
+
+// 按方向拼接 AreaBuffer
+bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
+    if (horizontal ? size.h != other.size.h : size.w != other.size.w)
+        return false;
+    const AreaBuffer source = other;
+    std::vector<RenderBlock> merged;
+    if (horizontal) {
+        for (int y = 0; y < size.h; ++y) {
+            copyInterval(merged, y * size.w, (y + 1) * size.w);
+            source.copyInterval(merged, y * source.size.w,
+                                (y + 1) * source.size.w);
+        }
+        size.w += source.size.w;
+    } else {
+        merged = buf;
+        merged.insert(merged.end(), source.buf.begin(), source.buf.end());
+        size.h += source.size.h;
+    }
+    buf = std::move(merged);
+    return true;
+}
+
+// 将另一个 AreaBuffer 的内容贴到当前画布的指定位置
+void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
+    const AreaBuffer source = other;
+    int x = 0, y = 0;
+    for (const auto& block : source.buf) {
+        assert(x + block.getWidth() <= source.size.w);
+        const int targetY = dst.y + y;
+        const int left = std::max(0, dst.x + x);
+        const int right = std::min(size.w, dst.x + x + block.getWidth());
+        if (targetY >= 0 && targetY < size.h && left < right) {
+            RenderBlock part = block;
+            part.takeMid(left - dst.x - x, right - dst.x - x);
+            setBlock({left, targetY}, part);
+        }
+        x += block.getWidth();
+        if (x == source.size.w) {
+            x = 0;
+            ++y;
+        }
+    }
+}
+
+bool AreaBuffer::fill(Pos pos, Size areaSize, const RenderBlock& block) {
+    bool success = true;
+    for (int y = 0; y < areaSize.h; ++y)
+        for (int x = 0; x < areaSize.w; ++x)
+            if (!setBlock({pos.x + x, pos.y + y}, block, 1)) success = false;
+    return success;
+}
+
+std::vector<bool> AreaBuffer::operator-(const AreaBuffer& other) const {
+    const int w = std::max(size.w, other.size.w);
+    const int h = std::max(size.h, other.size.h);
+    std::vector<bool> diff(static_cast<size_t>(w) * h, true);
+    size_t ai = 0, bi = 0;
+    int aStart = 0, bStart = 0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const size_t at = static_cast<size_t>(y) * w + x;
+            if (x >= size.w || x >= other.size.w || y >= size.h ||
+                y >= other.size.h) {
+                continue;
+            }
+            const int apos = y * size.w + x, bpos = y * other.size.w + x;
+            seekBlock(buf, apos, ai, aStart);
+            seekBlock(other.buf, bpos, bi, bStart);
+            const auto& ab = buf.at(ai);
+            const auto& bb = other.buf.at(bi);
+            if (aStart == apos && bStart == bpos &&
+                ab.getWidth() == bb.getWidth() && ab == bb) {
+                std::fill(diff.begin() + at, diff.begin() + at + ab.getWidth(),
+                          false);
+                x += ab.getWidth() - 1;
+                continue;
+            }
+            auto [ac, acOffset] = ab.atChar(apos - aStart);
+            auto [bc, bcOffset] = bb.atChar(bpos - bStart);
+            if (ac == bc && acOffset == bcOffset) diff[at] = false;
+        }
+    }
+    return diff;
+}
+
+std::string AreaBuffer::Render() const {
+    std::string result;
+    size_t index = 0;
+    for (int y = 0; y < size.h; ++y) {
+        result += "\033[0m";
+        RenderStyle style;
+        for (int x = 0; x < size.w;) {
+            const auto& block = buf.at(index++);
+            assert(x + block.getWidth() <= size.w);
+            result += block.Render(style);
+            x += block.getWidth();
+        }
+        result += "\033[0m\n";
+    }
+    return result;
+}
+
+std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
+    if (diff.size() < static_cast<size_t>(size.w) * size.h)
+        throw std::invalid_argument("diff smaller than buffer size");
+    std::string result;
+    size_t index = 0;
+    for (int y = 0; y < size.h; ++y) {
+        int x = 0;
+        bool active = false;
+        RenderStyle style;
+        while (x < size.w) {
+            const auto& block = buf.at(index++);
+            assert(x + block.getWidth() <= size.w);
+            for (int offset = 0; offset < block.getWidth();) {
+                RenderBlock ch = block.at(offset);
+                const int width = ch.getWidth();
+                bool dirty = false;
+                for (int i = 0; i < width; ++i)
+                    dirty =
+                        dirty ||
+                        diff[static_cast<size_t>(y) * size.w + x + offset + i];
+                if (dirty) {
+                    if (!active) {
+                        result += "\033[" + std::to_string(y + 1) + ";" +
+                                  std::to_string(x + offset + 1) + "H\033[0m";
+                        style = RenderStyle{};
+                    }
+                    result += ch.Render(style);
+                }
+                active = dirty;
+                offset += width;
+            }
+            x += block.getWidth();
+        }
+        if (active) result += "\033[0m";
+    }
+    if (!result.empty()) result += "\033[0m";
+    return result;
+}
+}  // namespace TerminalUI
