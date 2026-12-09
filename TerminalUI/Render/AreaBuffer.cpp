@@ -28,6 +28,17 @@ AreaBuffer::AreaBuffer(Size sz) : size(sz) {
     }
 }
 
+AreaBuffer::Cursor AreaBuffer::findBlock(Pos pos) const {
+    const int target = pos.y * size.w + pos.x;
+    int offset = 0;
+    for (size_t i = 0; i < buf.size(); ++i) {
+        const int width = buf[i].getWidth();
+        if (target < offset + width) return {i, target - offset};
+        offset += width;
+    }
+    return {buf.size(), 0};
+}
+
 void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int begin,
                               int end) const {
     Timing::Scope timing(Timing::CopyInterval);
@@ -65,9 +76,14 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     const int width =
         std::min({block.getWidth(), size.w - pos.x, maxSize.value_or(size.w)});
     if (width <= 0) return true;
-    const int begin = pos.y * size.w + pos.x;
-    std::vector<RenderBlock> replacement;
-    copyInterval(replacement, 0, begin);
+    Cursor cursor = findBlock(pos);
+    const size_t cursorIdx = cursor.blockIdx;
+    if (cursor.blockIdx == buf.size()) return false;
+
+    if (cursor.offset > 0) {
+        buf[cursor.blockIdx].takeLeft(cursor.offset);
+        ++cursor.blockIdx;
+    }
     RenderBlock part = [&] {
         Timing::Scope timing(Timing::BlockCopy);
         return block;
@@ -76,15 +92,28 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
         Timing::Scope timing(Timing::BlockCrop);
         part.takeMid(0, width);
     }
-    {
-        Timing::Scope timing(Timing::BlockPush);
-        replacement.push_back(std::move(part));
+    const int writtenWidth = part.getWidth();
+    const size_t rightIdx = cursorIdx + 1;
+    int rightOffset = 0;
+    size_t eraseEnd = rightIdx;
+    int remaining = writtenWidth;
+    while (remaining > 0 && eraseEnd < buf.size()) {
+        const int blockWidth = buf[eraseEnd].getWidth();
+        if (remaining < blockWidth) {
+            rightOffset = remaining;
+            remaining = 0;
+        } else {
+            remaining -= blockWidth;
+            ++eraseEnd;
+        }
     }
-    copyInterval(replacement, begin + width, size.w * size.h);
-    {
-        Timing::Scope timing(Timing::BufferReplace);
-        buf = std::move(replacement);
-    }
+    if (rightOffset > 0)
+        buf[eraseEnd].takeRight(buf[eraseEnd].getWidth() - rightOffset);
+    buf.insert(buf.begin() + static_cast<std::ptrdiff_t>(cursorIdx),
+               std::move(part));
+    const size_t eraseBegin = cursorIdx + 1;
+    buf.erase(buf.begin() + static_cast<std::ptrdiff_t>(eraseBegin),
+              buf.begin() + static_cast<std::ptrdiff_t>(eraseEnd + (rightOffset > 0)));
     return true;
 }
 

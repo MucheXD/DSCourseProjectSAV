@@ -55,6 +55,13 @@ public:
     void blit(const AreaBuffer& other, Pos dst);
 
 private:
+    struct Cursor {
+        size_t blockIdx = 0;
+        int offset = 0;
+    };
+
+    Cursor findBlock(Pos pos) const;
+
     // Append columns [begin, end) from this buffer to an output sequence.
     void copyInterval(std::vector<RenderBlock>& out, int begin, int end) const;
     Size size;
