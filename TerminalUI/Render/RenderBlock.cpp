@@ -1,4 +1,5 @@
 #include "RenderBlock.hpp"
+#include "RenderTiming.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -9,6 +10,7 @@ namespace TerminalUI {
 int getTextVisualWidth(
     const std::string& text,
     std::vector<std::pair<size_t, int>>* characters) {
+    Timing::Scope timing(Timing::TextWidth);
     int width = 0;
     for (size_t pos = 0; pos < text.size();) {
         const size_t start = pos;
@@ -89,6 +91,7 @@ int RenderBlock::getWidth() const {
 }
 
 void RenderBlock::setText(std::string newText) {
+    Timing::Scope timing(Timing::Normalize);
     std::string normalized;
     normalized.reserve(newText.size());
     for (char ch : newText) {

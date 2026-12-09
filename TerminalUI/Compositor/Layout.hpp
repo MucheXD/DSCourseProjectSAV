@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../Render/Types.hpp"
+#include "../Render/RenderTiming.hpp"
 #include "LogicComponent.hpp"
 
 namespace TerminalUI {
@@ -25,8 +26,11 @@ public:
                             : Size{size, sizeInDirection};
     }
     AreaBuffer Render(Size sz, bool [[maybe_unused]] focused = false) override {
-        std::vector<int> alloted =
-            calculateAllotedSizes(sz.extent(isHorizontal));
+        std::vector<int> alloted;
+        {
+            Timing::Scope timing(Timing::LayoutSizes);
+            alloted = calculateAllotedSizes(sz.extent(isHorizontal));
+        }
         AreaBuffer buffer(sz);
         int offset = 0;
         for (int i = 0; i < children.size(); ++i) {
