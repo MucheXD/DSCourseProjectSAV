@@ -1,5 +1,4 @@
 #include "Renderer.hpp"
-#include "RenderTiming.hpp"
 
 #include <chrono>
 #include <iostream>
@@ -29,51 +28,27 @@ int Renderer::run() {
 
 bool Renderer::updatePage() {
     if (!rootComponent) return false;
-    const bool timingEnabled = Timing::begin();
-    Size terminalSize;
-    const bool full = !lastFrame;
-    bool success;
-    {
-    Timing::Scope frameTiming(Timing::Frame);
-    {
-        Timing::Scope timing(Timing::TerminalSize);
-        terminalSize = getTerminalSize();
-    }
-    AreaBuffer currentFrame = [&] {
-        Timing::Scope timing(Timing::Compose);
-        return rootComponent->Render(terminalSize);
-    }();
+    const Size terminalSize = getTerminalSize();
+    AreaBuffer currentFrame = rootComponent->Render(terminalSize);
     if (currentFrame.getSize() != terminalSize)
         throw std::logic_error(
             "root component returned an incorrect frame size");
-    std::vector<bool> diff;
-    {
-        Timing::Scope timing(Timing::Diff);
-        if (lastFrame) diff = currentFrame - *lastFrame;
-        else diff.assign(static_cast<size_t>(terminalSize.w) * terminalSize.h, true);
-    }
-    std::string encoded;
-    {
-        Timing::Scope timing(Timing::Encode);
-        encoded = currentFrame.Render(diff);
-    }
-    {
-        Timing::Scope timing(Timing::Write);
-        if (!lastFrame || lastFrame->getSize() != currentFrame.getSize())
+    if (!lastFrame) {
+        std::cout << "\033[2J"
+                  << "\033[1;1H"
+                  << currentFrame.Render(std::vector<bool>(
+                         static_cast<size_t>(terminalSize.w) * terminalSize.h,
+                         true));
+    } else {
+        const auto diff = currentFrame - *lastFrame;
+        if (lastFrame->getSize() != currentFrame.getSize())
             std::cout << "\033[2J";
-        std::cout << "\033[1;1H" << encoded;
+        std::cout << "\033[1;1H";
+        std::cout << currentFrame.Render(diff);
     }
-    {
-        Timing::Scope timing(Timing::Flush);
-        std::cout.flush();
-    }
-    success = static_cast<bool>(std::cout);
-    if (success) {
-        Timing::Scope timing(Timing::Save);
-        lastFrame = std::move(currentFrame);
-    }
-    }
-    if (timingEnabled) Timing::finish(terminalSize.w, terminalSize.h, full);
-    return success;
+    std::cout.flush();
+    if (!std::cout) return false;
+    lastFrame = std::move(currentFrame);
+    return true;
 }
 }  // namespace TerminalUI

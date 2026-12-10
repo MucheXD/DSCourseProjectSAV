@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <stdexcept>
 
-#include "RenderTiming.hpp"
-
 namespace TerminalUI {
 
 namespace {
@@ -83,7 +81,6 @@ DecodedCharMeta decodeFirstChar(const char* data, size_t size) {
 int getTextVisualWidth(
     const std::string& text,
     std::vector<std::pair<size_t, int>>* characters = nullptr) {
-    Timing::Scope timing(Timing::TextWidth);
     int width = 0;
     for (size_t pos = 0; pos < text.size();) {
         const DecodedCharMeta decoded =
@@ -163,15 +160,13 @@ std::string RenderBlock::Render(RenderStyle& prevStyle) const {
 int RenderBlock::getWidth() const {
     if (isSpace())
         return spaceWidth;
-    else if (textWidthCache != -1) {
-        Timing::hit(Timing::WidthHit);
+    else if (textWidthCache != -1)
         return textWidthCache;
-    } else
+    else
         return textWidthCache = getTextVisualWidth(text);
 }
 
 void RenderBlock::setText(std::string newText) {
-    Timing::Scope timing(Timing::Normalize);
     std::string normalized;
     normalized.reserve(newText.size());
     for (char ch : newText) {

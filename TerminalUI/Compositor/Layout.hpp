@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "../Render/RenderTiming.hpp"
 #include "../Render/Types.hpp"
 #include "LogicComponent.hpp"
 
@@ -27,11 +26,8 @@ public:
                             : Size{size, sizeInDirection};
     }
     AreaBuffer Render(Size sz, [[maybe_unused]] bool focused = false) override {
-        std::vector<int> alloted;
-        {
-            Timing::Scope timing(Timing::LayoutSizes);
-            alloted = calculateAllotedSizes(sz.extent(isHorizontal));
-        }
+        const std::vector<int> alloted =
+            calculateAllotedSizes(sz.extent(isHorizontal));
         if (children.empty()) return AreaBuffer(sz);
         AreaBuffer buffer;
         for (size_t i = 0; i < children.size(); ++i) {

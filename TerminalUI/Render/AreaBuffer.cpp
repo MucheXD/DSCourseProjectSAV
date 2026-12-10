@@ -6,8 +6,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include "RenderTiming.hpp"
-
 namespace TerminalUI {
 
 AreaBuffer::AreaBuffer(Size sz) : size(sz) {
@@ -25,11 +23,7 @@ AreaBuffer::Cursor AreaBuffer::findBlock(Pos pos) const {
     const auto& row = buf.at(static_cast<size_t>(pos.y));
     int offset = 0;
     for (size_t i = 0; i < row.size(); ++i) {
-        int width;
-        {
-            Timing::Scope timing(Timing::FindWidth);
-            width = row[i].getWidth();
-        }
+        const int width = row[i].getWidth();
         if (pos.x < offset + width) return {i, pos.x - offset};
         offset += width;
     }
@@ -38,25 +32,15 @@ AreaBuffer::Cursor AreaBuffer::findBlock(Pos pos) const {
 
 void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int y, int begin,
                               int end) const {
-    Timing::Scope timing(Timing::CopyInterval);
     int x = 0;
     for (const auto& block : buf.at(static_cast<size_t>(y))) {
         const int next = x + block.getWidth();
         const int left = std::max(begin, x);
         const int right = std::min(end, next);
         if (left < right) {
-            RenderBlock part = [&] {
-                Timing::Scope timing(Timing::BlockCopy);
-                return block;
-            }();
-            {
-                Timing::Scope timing(Timing::BlockCrop);
-                part.takeMid(left - x, right - x);
-            }
-            {
-                Timing::Scope timing(Timing::BlockPush);
-                out.push_back(std::move(part));
-            }
+            RenderBlock part = block;
+            part.takeMid(left - x, right - x);
+            out.push_back(std::move(part));
         }
         x = next;
         if (x >= end) break;
@@ -65,7 +49,6 @@ void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int y, int begin,
 
 bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
                           std::optional<int> maxSize) {
-    Timing::Scope timing(Timing::SetBlock);
     if (pos.x < 0 || pos.x >= size.w || pos.y < 0 || pos.y >= size.h ||
         (maxSize && *maxSize < 0))
         return false;
@@ -73,10 +56,7 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     const int width =
         std::min({block.getWidth(), size.w - pos.x, maxSize.value_or(size.w)});
     if (width <= 0) return true;
-    const Cursor cursor = [&] {
-        Timing::Scope timing(Timing::FindBlock);
-        return findBlock(pos);
-    }();
+    const Cursor cursor = findBlock(pos);
     auto& row = buf.at(static_cast<size_t>(pos.y));
     if (cursor.blockIdx == row.size()) return false;
 
@@ -92,14 +72,8 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     }
     const int tailWidth = remaining < 0 ? -remaining : 0;
 
-    RenderBlock part = [&] {
-        Timing::Scope timing(Timing::BlockCopy);
-        return block;
-    }();
-    {
-        Timing::Scope timing(Timing::BlockCrop);
-        part.takeMid(0, width);
-    }
+    RenderBlock part = block;
+    part.takeMid(0, width);
 
     if (cursor.offset == 0 && endIdx == hit && tailWidth == 0) {
         row[hit] = std::move(part);
@@ -119,17 +93,11 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
 
     const size_t insertPos = hit + (cursor.offset > 0 ? 1 : 0);
     const size_t eraseEnd = endIdx + 1;
-    {
-        Timing::Scope timing(Timing::Erase);
-        row.erase(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
-                  row.begin() + static_cast<std::ptrdiff_t>(eraseEnd));
-    }
-    {
-        Timing::Scope timing(Timing::Insert);
-        row.insert(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
-                   std::make_move_iterator(pieces.begin()),
-                   std::make_move_iterator(pieces.end()));
-    }
+    row.erase(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
+              row.begin() + static_cast<std::ptrdiff_t>(eraseEnd));
+    row.insert(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
+               std::make_move_iterator(pieces.begin()),
+               std::make_move_iterator(pieces.end()));
     return true;
 }
 
@@ -168,7 +136,6 @@ bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
 
 // 将另一个 AreaBuffer 的内容贴到当前画布的指定位置
 void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
-    Timing::Scope timing(Timing::Blit);
     // 写入与读取同一缓冲区会破坏遍历中的行数据，明确禁止。
     if (&other == this) throw std::invalid_argument("blit from self");
     for (int y = 0; y < other.size.h; ++y) {
@@ -190,7 +157,6 @@ void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
 }
 
 bool AreaBuffer::fill(Pos pos, Size areaSize, const RenderBlock& block) {
-    Timing::Scope timing(Timing::Fill);
     if (areaSize.w <= 0 || areaSize.h <= 0) return true;
 
     const int blockWidth = block.getWidth();
