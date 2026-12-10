@@ -1,15 +1,15 @@
 #include "RenderBlock.hpp"
-#include "RenderTiming.hpp"
 
 #include <algorithm>
 #include <stdexcept>
 
+#include "RenderTiming.hpp"
+
 namespace TerminalUI {
 
 // 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
-int getTextVisualWidth(
-    const std::string& text,
-    std::vector<std::pair<size_t, int>>* characters) {
+int getTextVisualWidth(const std::string& text,
+                       std::vector<std::pair<size_t, int>>* characters) {
     Timing::Scope timing(Timing::TextWidth);
     int width = 0;
     for (size_t pos = 0; pos < text.size();) {
@@ -78,7 +78,6 @@ int getTextVisualWidth(
     return width;
 }
 
-
 std::string RenderBlock::Render(RenderStyle& prevStyle) const {
     const std::string output = isSpace() ? std::string(spaceWidth, ' ') : text;
     if (prevStyle == style) return output;
@@ -87,7 +86,12 @@ std::string RenderBlock::Render(RenderStyle& prevStyle) const {
 }
 
 int RenderBlock::getWidth() const {
-    return isSpace() ? spaceWidth : getTextVisualWidth(text);
+    if (isSpace())
+        return spaceWidth;
+    else if (textWidthCache != -1)
+        return textWidthCache;
+    else
+        return textWidthCache = getTextVisualWidth(text);
 }
 
 void RenderBlock::setText(std::string newText) {
@@ -95,20 +99,22 @@ void RenderBlock::setText(std::string newText) {
     std::string normalized;
     normalized.reserve(newText.size());
     for (char ch : newText) {
-        if (ch == '\n') normalized += "⏎";
-        else normalized += ch;
+        if (ch == '\n')
+            normalized += "⏎";
+        else
+            normalized += ch;
     }
     text = std::move(normalized);
+    textWidthCache = -1;
 }
 
 void RenderBlock::setSpace(int width) {
     spaceWidth = width;
     text.clear();
+    textWidthCache = -1;
 }
 
-RenderBlock RenderBlock::at(int offset) const {
-    return atChar(offset).first;
-}
+RenderBlock RenderBlock::at(int offset) const { return atChar(offset).first; }
 
 std::pair<RenderBlock, int> RenderBlock::atChar(int offset) const {
     if (offset < 0 || offset >= getWidth())
@@ -121,7 +127,8 @@ std::pair<RenderBlock, int> RenderBlock::atChar(int offset) const {
     int column = 0;
     for (const auto& [bytes, width] : characters) {
         if (offset >= column && offset - column < width)
-            return {RenderBlock(text.substr(pos, bytes), style), offset - column};
+            return {RenderBlock(text.substr(pos, bytes), style),
+                    offset - column};
         pos += bytes;
         column += width;
     }
@@ -136,7 +143,8 @@ bool RenderBlock::operator!=(const RenderBlock& other) const {
     return !(*this == other);
 }
 
-std::optional<RenderBlock> RenderBlock::operator-(const RenderBlock& other) const {
+std::optional<RenderBlock> RenderBlock::operator-(
+    const RenderBlock& other) const {
     if (*this == other) return std::nullopt;
     return *this;
 }
@@ -164,7 +172,10 @@ void RenderBlock::take(int width, bool useEllipsis, bool left) {
         return;
     }
     std::vector<std::pair<size_t, int>> characters;
-    int originalWidth = getTextVisualWidth(text, &characters);
+    int originalWidth = textWidthCache != -1
+                            ? textWidthCache
+                            : getTextVisualWidth(text, &characters);
+    textWidthCache = originalWidth;
     if (originalWidth <= width) return;
     if (width == 0) {
         setSpace(0);
@@ -188,10 +199,10 @@ void RenderBlock::take(int width, bool useEllipsis, bool left) {
     const int padding = width - keptWidth - (addEllipsis ? 1 : 0);
     const std::string marker = addEllipsis ? "…" : "";
     if (left)
-        text =
-            text.substr(0, boundary) + marker + std::string(padding, ' ');
+        text = text.substr(0, boundary) + marker + std::string(padding, ' ');
     else
         text = std::string(padding, ' ') + marker + text.substr(boundary);
+    textWidthCache = -1;
 }
 
 }  // namespace TerminalUI

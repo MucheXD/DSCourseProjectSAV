@@ -33,7 +33,11 @@ AreaBuffer::Cursor AreaBuffer::findBlock(Pos pos) const {
     const int target = pos.y * size.w + pos.x;
     int offset = 0;
     for (size_t i = 0; i < buf.size(); ++i) {
-        const int width = buf[i].getWidth();
+        int width;
+        {
+            Timing::Scope timing(Timing::FindWidth);
+            width = buf[i].getWidth();
+        }
         if (target < offset + width) return {i, target - offset};
         offset += width;
     }

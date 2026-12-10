@@ -40,8 +40,9 @@ AreaBuffer 需要连带清理它的第一位
 
 class RenderBlock {
 public:
-    RenderBlock(std::string text = "", RenderStyle style = {})
-        : style(style) { setText(std::move(text)); }
+    RenderBlock(std::string text = "", RenderStyle style = {}) : style(style) {
+        setText(std::move(text));
+    }
 
     std::string Render() const {
         return style.Render() +
@@ -74,6 +75,7 @@ private:
     void take(int width, bool useEllipsis, bool left);
 
     std::string text;
+    mutable int textWidthCache = -1;
     RenderStyle style;
     int spaceWidth = 1;
 };
