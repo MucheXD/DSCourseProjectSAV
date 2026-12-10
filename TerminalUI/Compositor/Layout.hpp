@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -31,14 +32,21 @@ public:
             Timing::Scope timing(Timing::LayoutSizes);
             alloted = calculateAllotedSizes(sz.extent(isHorizontal));
         }
-        AreaBuffer buffer(sz);
-        int offset = 0;
+        if (children.empty()) return AreaBuffer(sz);
+        AreaBuffer buffer;
         for (int i = 0; i < children.size(); ++i) {
             Size childSize =
                 isHorizontal ? Size{alloted[i], sz.h} : Size{sz.w, alloted[i]};
-            buffer.blit(children[i]->Render(childSize, (i == focusing)),
-                        isHorizontal ? Pos{offset, 0} : Pos{0, offset});
-            offset += alloted[i];
+            AreaBuffer child = children[i]->Render(childSize, i == focusing);
+            if (child.getSize() != childSize)
+                throw std::invalid_argument(
+                    "child Render size does not match requested size");
+            if (i == 0) {
+                buffer = std::move(child);
+            } else if (!buffer.append(child, isHorizontal)) {
+                throw std::logic_error(
+                    "child Render size incompatible with layout direction");
+            }
         }
         return buffer;
     }

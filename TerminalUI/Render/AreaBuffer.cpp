@@ -147,21 +147,30 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
 bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
     if (horizontal ? size.h != other.size.h : size.w != other.size.w)
         return false;
-    const AreaBuffer source = other;
+    // other 可能与 *this 相同（自拼接），因此先记下进入时的形状；
+    // 后续只读取 other，新内容全部构建在 merged 中，最后再替换自身。
+    const Size baseSize = size;
+    const Size otherSize = other.size;
     std::vector<std::vector<RenderBlock>> merged;
-    merged.reserve(horizontal ? buf.size() : buf.size() + source.buf.size());
+    merged.reserve(horizontal ? buf.size() : buf.size() + other.buf.size());
+    // 无别名时本缓冲区的行可以直接搬走；自拼接时必须先复制一份旧数据。
+    // other 是 const 不影响这一点：被移动的是 *this 自己的 buf，不是 other。
+    const bool aliased = &other == this;
     if (horizontal) {
-        for (int y = 0; y < size.h; ++y) {
-            std::vector<RenderBlock> row;
-            copyInterval(row, y, 0, size.w);
-            source.copyInterval(row, y, 0, source.size.w);
+        for (int y = 0; y < baseSize.h; ++y) {
+            auto& src = buf.at(static_cast<size_t>(y));
+            const auto& appendRow = other.buf.at(static_cast<size_t>(y));
+            std::vector<RenderBlock> row =
+                aliased ? src : std::move(src);  // 尺寸已保证，直接整行复制
+            row.reserve(row.size() + appendRow.size());
+            row.insert(row.end(), appendRow.begin(), appendRow.end());
             merged.push_back(std::move(row));
         }
-        size.w += source.size.w;
+        size.w = baseSize.w + otherSize.w;
     } else {
-        merged = buf;
-        merged.insert(merged.end(), source.buf.begin(), source.buf.end());
-        size.h += source.size.h;
+        merged = aliased ? buf : std::move(buf);
+        merged.insert(merged.end(), other.buf.begin(), other.buf.end());
+        size.h = baseSize.h + otherSize.h;
     }
     buf = std::move(merged);
     return true;
@@ -170,13 +179,14 @@ bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
 // 将另一个 AreaBuffer 的内容贴到当前画布的指定位置
 void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
     Timing::Scope timing(Timing::Blit);
-    const AreaBuffer source = other;
-    for (int y = 0; y < source.size.h; ++y) {
+    // 写入与读取同一缓冲区会破坏遍历中的行数据，明确禁止。
+    if (&other == this) throw std::invalid_argument("blit from self");
+    for (int y = 0; y < other.size.h; ++y) {
         const int targetY = dst.y + y;
         if (targetY < 0 || targetY >= size.h) continue;
         int x = 0;
-        for (const auto& block : source.buf.at(static_cast<size_t>(y))) {
-            assert(x + block.getWidth() <= source.size.w);
+        for (const auto& block : other.buf.at(static_cast<size_t>(y))) {
+            assert(x + block.getWidth() <= other.size.w);
             const int left = std::max(0, dst.x + x);
             const int right = std::min(size.w, dst.x + x + block.getWidth());
             if (left < right) {
