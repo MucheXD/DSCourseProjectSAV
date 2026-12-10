@@ -79,7 +79,7 @@ public:
     int getWidth() const;
     // offset 为终端列偏移；越界时抛出 std::out_of_range。
     RenderBlockView at(int offset) const;
-    RenderBlockView takeView(int offset, int width) const;
+    RenderBlockView takeViewByChar(int offset, int width) const;
     bool operator==(const RenderBlock& other) const;
     bool operator!=(const RenderBlock& other) const;
     std::optional<RenderBlock> operator-(const RenderBlock& other) const;

@@ -127,12 +127,13 @@ RenderBlockView BlocksWidthIterator::current() const {
                 block().getWidth() - columnInBlock,
                 0,
                 true};
-    return block().takeView(columnInBlock, block().getWidth() - columnInBlock);
+    return block().takeViewByChar(columnInBlock,
+                                  block().getWidth() - columnInBlock);
 }
 
 RenderBlockView BlocksWidthIterator::currentChar() const {
     if (block().isSpace()) return {block().getStyle(), {}, 1, 0, true};
-    return block().at(columnInBlock);
+    return block().takeViewByChar(columnInBlock, 1);
 }
 
 void BlocksWidthIterator::step(int width) {
@@ -212,7 +213,7 @@ RenderBlockView RenderBlock::at(int offset) const {
     throw std::out_of_range("RenderBlock offset out of range");
 }
 
-RenderBlockView RenderBlock::takeView(int offset, int width) const {
+RenderBlockView RenderBlock::takeViewByChar(int offset, int width) const {
     if (offset < 0 || width < 0 || offset + width > getWidth())
         throw std::out_of_range("RenderBlock view interval out of range");
     if (isSpace()) return {style, std::string_view{}, width, 0, true};

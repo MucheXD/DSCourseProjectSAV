@@ -191,10 +191,50 @@ void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
 
 bool AreaBuffer::fill(Pos pos, Size areaSize, const RenderBlock& block) {
     Timing::Scope timing(Timing::Fill);
+    if (areaSize.w <= 0 || areaSize.h <= 0) return true;
+
+    const int blockWidth = block.getWidth();
+    if (blockWidth <= 0) return true;
+
+    // Build one block for the entire row. Never crop a wide character at the
+    // right edge; use styled spaces for the remaining columns instead.
+    RenderBlock rowBlock;
+    rowBlock.setStyle(block.getStyle());
+    if (block.isSpace()) {
+        rowBlock.setSpace(areaSize.w);
+    } else {
+        std::string rowText;
+        const std::string text = block.getText();
+        rowText.reserve(text.size() *
+                        static_cast<size_t>(areaSize.w / blockWidth));
+        int filled = 0;
+        while (filled + blockWidth <= areaSize.w) {
+            rowText += text;
+            filled += blockWidth;
+        }
+        if (filled < areaSize.w)
+            rowText.append(static_cast<size_t>(areaSize.w - filled), ' ');
+        rowBlock.setText(std::move(rowText));
+    }
+
     bool success = true;
-    for (int y = 0; y < areaSize.h; ++y)
-        for (int x = 0; x < areaSize.w; ++x)
-            if (!setBlock({pos.x + x, pos.y + y}, block, 1)) success = false;
+    for (int y = 0; y < areaSize.h; ++y) {
+        const int targetY = pos.y + y;
+        if (targetY < 0 || targetY >= size.h) {
+            success = false;
+            continue;
+        }
+        const int left = std::max(0, pos.x);
+        const int right = std::min(size.w, pos.x + areaSize.w);
+        if (left >= right) {
+            success = false;
+            continue;
+        }
+        RenderBlock visible = rowBlock;
+        visible.takeMid(left - pos.x, right - pos.x);
+        if (!setBlock({left, targetY}, visible)) success = false;
+        if (pos.x < 0 || pos.x + areaSize.w > size.w) success = false;
+    }
     return success;
 }
 
@@ -209,23 +249,36 @@ std::vector<bool> AreaBuffer::operator-(const AreaBuffer& other) const {
         BlocksWidthIterator b(other.buf.at(static_cast<size_t>(y)));
         const size_t base = static_cast<size_t>(y) * w;
         for (int x = 0; x < cols;) {
-            // 同起点同宽且内容一致时整块跳过，不必逐字符比较
+            const RenderBlock& ab = a.block();
+            const RenderBlock& bb = b.block();
+            // 同起点同宽时整块处理，不必逐字符比较
             if (a.blockColumn() == x && b.blockColumn() == x &&
-                a.block().getWidth() == b.block().getWidth() &&
-                a.block() == b.block()) {
-                const int width = std::min(a.block().getWidth(), cols - x);
-                std::fill(diff.begin() + base + x,
-                          diff.begin() + base + x + width, false);
-                a.step(width);
-                b.step(width);
-                x += width;
-                continue;
+                ab.getWidth() == bb.getWidth()) {
+                const int width = std::min(ab.getWidth(), cols - x);
+                // 样式不同则块内每一格都必然不同，直接整块标脏
+                if (ab.getStyle() != bb.getStyle()) {
+                    a.step(width);
+                    b.step(width);
+                    x += width;
+                    continue;
+                }
+                if (ab == bb) {
+                    std::fill(diff.begin() + base + x,
+                              diff.begin() + base + x + width, false);
+                    a.step(width);
+                    b.step(width);
+                    x += width;
+                    continue;
+                }
             }
-            const auto ac = a.currentChar();
-            const auto bc = b.currentChar();
-            if (ac.text == bc.text && ac.style == bc.style &&
-                ac.offsetInChar == bc.offsetInChar && ac.space == bc.space)
-                diff[base + x] = false;
+            // 回退逐格比较：样式不同直接标脏，避免昂贵的 currentChar
+            if (ab.getStyle() == bb.getStyle()) {
+                const auto ac = a.currentChar();
+                const auto bc = b.currentChar();
+                if (ac.text == bc.text && ac.offsetInChar == bc.offsetInChar &&
+                    ac.space == bc.space)
+                    diff[base + x] = false;
+            }
             a.step(1);
             b.step(1);
             ++x;
@@ -273,12 +326,14 @@ std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
                 }
                 int end = offset;
                 while (end < width && diff[base + x + end]) ++end;
-                const RenderBlockView view = block.takeView(offset, end - offset);
+                const RenderBlockView view =
+                    block.takeViewByChar(offset, end - offset);
                 if (!active) {
                     // 视图可能已向外对齐到字符起点，光标需落在首字符上
-                    result += "\033[" + std::to_string(y + 1) + ";" +
-                              std::to_string(x + offset - view.columnOffset + 1) +
-                              "H\033[0m";
+                    result +=
+                        "\033[" + std::to_string(y + 1) + ";" +
+                        std::to_string(x + offset - view.columnOffset + 1) +
+                        "H\033[0m";
                     style = RenderStyle{};
                 }
                 result += view.Render(style);
