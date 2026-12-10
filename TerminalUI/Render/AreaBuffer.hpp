@@ -35,12 +35,11 @@ vector<bool> operator-(&AreaBuffer) 比较缓冲区
 - Block.width之和应当等于缓冲区长*宽
 */
 
-// Blocks never cross a row; their widths sum to size.w * size.h.
+// buf is row-major: buf[y] holds row y, whose block widths sum to size.w.
 class AreaBuffer {
 public:
     AreaBuffer(Size size = {0, 0});
     Size getSize() const { return size; }
-    const std::vector<RenderBlock>& getBuffer() const { return buf; }
     bool isZeroSize() const { return size.w == 0 || size.h == 0; }
 
     bool setBlock(Pos pos, const RenderBlock& block,
@@ -60,12 +59,15 @@ private:
         int offset = 0;
     };
 
+    // Locate the block containing column pos.x on row pos.y.
     Cursor findBlock(Pos pos) const;
 
-    // Append columns [begin, end) from this buffer to an output sequence.
-    void copyInterval(std::vector<RenderBlock>& out, int begin, int end) const;
+    // Append columns [begin, end) of row y to an output sequence.
+    void copyInterval(std::vector<RenderBlock>& out, int y, int begin,
+                      int end) const;
     Size size;
-    std::vector<RenderBlock> buf;
+    // buf[y] holds the blocks of row y; their widths sum to size.w.
+    std::vector<std::vector<RenderBlock>> buf;
 };
 
 }  // namespace TerminalUI

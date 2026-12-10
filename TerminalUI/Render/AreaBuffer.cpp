@@ -22,33 +22,35 @@ void seekBlock(const std::vector<RenderBlock>& blocks, int position,
 
 AreaBuffer::AreaBuffer(Size sz) : size(sz) {
     if (sz.w < 0 || sz.h < 0) throw std::invalid_argument("negative area size");
-    for (int y = 0; y < sz.h && sz.w > 0; ++y) {
+    buf.resize(static_cast<size_t>(sz.h));
+    if (sz.w == 0) return;
+    for (auto& row : buf) {
         RenderBlock space;
         space.setSpace(sz.w);
-        buf.push_back(space);
+        row.push_back(std::move(space));
     }
 }
 
 AreaBuffer::Cursor AreaBuffer::findBlock(Pos pos) const {
-    const int target = pos.y * size.w + pos.x;
+    const auto& row = buf.at(static_cast<size_t>(pos.y));
     int offset = 0;
-    for (size_t i = 0; i < buf.size(); ++i) {
+    for (size_t i = 0; i < row.size(); ++i) {
         int width;
         {
             Timing::Scope timing(Timing::FindWidth);
-            width = buf[i].getWidth();
+            width = row[i].getWidth();
         }
-        if (target < offset + width) return {i, target - offset};
+        if (pos.x < offset + width) return {i, pos.x - offset};
         offset += width;
     }
-    return {buf.size(), 0};
+    return {row.size(), 0};
 }
 
-void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int begin,
+void AreaBuffer::copyInterval(std::vector<RenderBlock>& out, int y, int begin,
                               int end) const {
     Timing::Scope timing(Timing::CopyInterval);
     int x = 0;
-    for (const auto& block : buf) {
+    for (const auto& block : buf.at(static_cast<size_t>(y))) {
         const int next = x + block.getWidth();
         const int left = std::max(begin, x);
         const int right = std::min(end, next);
@@ -85,16 +87,17 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
         Timing::Scope timing(Timing::FindBlock);
         return findBlock(pos);
     }();
-    if (cursor.blockIdx == buf.size()) return false;
+    auto& row = buf.at(static_cast<size_t>(pos.y));
+    if (cursor.blockIdx == row.size()) return false;
 
     const size_t hit = cursor.blockIdx;
-    const int hitWidth = buf[hit].getWidth();
+    const int hitWidth = row[hit].getWidth();
 
     // 定位覆盖区间的末块，并算出其右侧需要保留的宽度
     size_t endIdx = hit;
     int remaining = width - (hitWidth - cursor.offset);
-    while (remaining > 0 && endIdx + 1 < buf.size()) {
-        const int blockWidth = buf[++endIdx].getWidth();
+    while (remaining > 0 && endIdx + 1 < row.size()) {
+        const int blockWidth = row[++endIdx].getWidth();
         remaining -= blockWidth;
     }
     const int tailWidth = remaining < 0 ? -remaining : 0;
@@ -109,7 +112,7 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     }
 
     if (cursor.offset == 0 && endIdx == hit && tailWidth == 0) {
-        buf[hit] = std::move(part);
+        row[hit] = std::move(part);
         return true;
     }
 
@@ -117,23 +120,23 @@ bool AreaBuffer::setBlock(Pos pos, const RenderBlock& block,
     pieces.reserve(2);
     pieces.push_back(std::move(part));
     if (tailWidth > 0) {
-        RenderBlock tail = buf[endIdx];
+        RenderBlock tail = row[endIdx];
         tail.takeRight(tailWidth);
         pieces.push_back(std::move(tail));
     }
     // 命中块左侧 [0, offset) 原样保留
-    if (cursor.offset > 0) buf[hit].takeLeft(cursor.offset);
+    if (cursor.offset > 0) row[hit].takeLeft(cursor.offset);
 
     const size_t insertPos = hit + (cursor.offset > 0 ? 1 : 0);
     const size_t eraseEnd = endIdx + 1;
     {
         Timing::Scope timing(Timing::Erase);
-        buf.erase(buf.begin() + static_cast<std::ptrdiff_t>(insertPos),
-                  buf.begin() + static_cast<std::ptrdiff_t>(eraseEnd));
+        row.erase(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
+                  row.begin() + static_cast<std::ptrdiff_t>(eraseEnd));
     }
     {
         Timing::Scope timing(Timing::Insert);
-        buf.insert(buf.begin() + static_cast<std::ptrdiff_t>(insertPos),
+        row.insert(row.begin() + static_cast<std::ptrdiff_t>(insertPos),
                    std::make_move_iterator(pieces.begin()),
                    std::make_move_iterator(pieces.end()));
     }
@@ -145,12 +148,14 @@ bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
     if (horizontal ? size.h != other.size.h : size.w != other.size.w)
         return false;
     const AreaBuffer source = other;
-    std::vector<RenderBlock> merged;
+    std::vector<std::vector<RenderBlock>> merged;
+    merged.reserve(horizontal ? buf.size() : buf.size() + source.buf.size());
     if (horizontal) {
         for (int y = 0; y < size.h; ++y) {
-            copyInterval(merged, y * size.w, (y + 1) * size.w);
-            source.copyInterval(merged, y * source.size.w,
-                                (y + 1) * source.size.w);
+            std::vector<RenderBlock> row;
+            copyInterval(row, y, 0, size.w);
+            source.copyInterval(row, y, 0, source.size.w);
+            merged.push_back(std::move(row));
         }
         size.w += source.size.w;
     } else {
@@ -166,21 +171,20 @@ bool AreaBuffer::append(const AreaBuffer& other, bool horizontal) {
 void AreaBuffer::blit(const AreaBuffer& other, Pos dst) {
     Timing::Scope timing(Timing::Blit);
     const AreaBuffer source = other;
-    int x = 0, y = 0;
-    for (const auto& block : source.buf) {
-        assert(x + block.getWidth() <= source.size.w);
+    for (int y = 0; y < source.size.h; ++y) {
         const int targetY = dst.y + y;
-        const int left = std::max(0, dst.x + x);
-        const int right = std::min(size.w, dst.x + x + block.getWidth());
-        if (targetY >= 0 && targetY < size.h && left < right) {
-            RenderBlock part = block;
-            part.takeMid(left - dst.x - x, right - dst.x - x);
-            setBlock({left, targetY}, part);
-        }
-        x += block.getWidth();
-        if (x == source.size.w) {
-            x = 0;
-            ++y;
+        if (targetY < 0 || targetY >= size.h) continue;
+        int x = 0;
+        for (const auto& block : source.buf.at(static_cast<size_t>(y))) {
+            assert(x + block.getWidth() <= source.size.w);
+            const int left = std::max(0, dst.x + x);
+            const int right = std::min(size.w, dst.x + x + block.getWidth());
+            if (left < right) {
+                RenderBlock part = block;
+                part.takeMid(left - dst.x - x, right - dst.x - x);
+                setBlock({left, targetY}, part);
+            }
+            x += block.getWidth();
         }
     }
 }
@@ -198,29 +202,28 @@ std::vector<bool> AreaBuffer::operator-(const AreaBuffer& other) const {
     const int w = std::max(size.w, other.size.w);
     const int h = std::max(size.h, other.size.h);
     std::vector<bool> diff(static_cast<size_t>(w) * h, true);
-    size_t ai = 0, bi = 0;
-    int aStart = 0, bStart = 0;
     for (int y = 0; y < h; ++y) {
-        for (int x = 0; x < w; ++x) {
+        if (y >= size.h || y >= other.size.h) continue;
+        const auto& arow = buf.at(static_cast<size_t>(y));
+        const auto& brow = other.buf.at(static_cast<size_t>(y));
+        const int cols = std::min(size.w, other.size.w);
+        size_t ai = 0, bi = 0;
+        int aStart = 0, bStart = 0;
+        for (int x = 0; x < cols; ++x) {
             const size_t at = static_cast<size_t>(y) * w + x;
-            if (x >= size.w || x >= other.size.w || y >= size.h ||
-                y >= other.size.h) {
-                continue;
-            }
-            const int apos = y * size.w + x, bpos = y * other.size.w + x;
-            seekBlock(buf, apos, ai, aStart);
-            seekBlock(other.buf, bpos, bi, bStart);
-            const auto& ab = buf.at(ai);
-            const auto& bb = other.buf.at(bi);
-            if (aStart == apos && bStart == bpos &&
-                ab.getWidth() == bb.getWidth() && ab == bb) {
+            seekBlock(arow, x, ai, aStart);
+            seekBlock(brow, x, bi, bStart);
+            const auto& ab = arow.at(ai);
+            const auto& bb = brow.at(bi);
+            if (aStart == x && bStart == x && ab.getWidth() == bb.getWidth() &&
+                ab == bb) {
                 std::fill(diff.begin() + at, diff.begin() + at + ab.getWidth(),
                           false);
                 x += ab.getWidth() - 1;
                 continue;
             }
-            auto [ac, acOffset] = ab.atChar(apos - aStart);
-            auto [bc, bcOffset] = bb.atChar(bpos - bStart);
+            auto [ac, acOffset] = ab.atChar(x - aStart);
+            auto [bc, bcOffset] = bb.atChar(x - bStart);
             if (ac == bc && acOffset == bcOffset) diff[at] = false;
         }
     }
@@ -229,12 +232,13 @@ std::vector<bool> AreaBuffer::operator-(const AreaBuffer& other) const {
 
 std::string AreaBuffer::Render() const {
     std::string result;
-    size_t index = 0;
     for (int y = 0; y < size.h; ++y) {
         result += "\033[0m";
         RenderStyle style;
+        const auto& row = buf.at(static_cast<size_t>(y));
+        size_t index = 0;
         for (int x = 0; x < size.w;) {
-            const auto& block = buf.at(index++);
+            const auto& block = row.at(index++);
             assert(x + block.getWidth() <= size.w);
             result += block.Render(style);
             x += block.getWidth();
@@ -248,13 +252,14 @@ std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
     if (diff.size() < static_cast<size_t>(size.w) * size.h)
         throw std::invalid_argument("diff smaller than buffer size");
     std::string result;
-    size_t index = 0;
     for (int y = 0; y < size.h; ++y) {
         int x = 0;
         bool active = false;
         RenderStyle style;
+        const auto& row = buf.at(static_cast<size_t>(y));
+        size_t index = 0;
         while (x < size.w) {
-            const auto& block = buf.at(index++);
+            const auto& block = row.at(index++);
             assert(x + block.getWidth() <= size.w);
             for (int offset = 0; offset < block.getWidth();) {
                 RenderBlock ch = block.at(offset);
