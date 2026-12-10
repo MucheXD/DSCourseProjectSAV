@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -9,10 +10,13 @@
 
 namespace TerminalUI {
 
+class RenderBlock;
+
 // 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
 int getTextVisualWidth(
     const std::string& text,
     std::vector<std::pair<size_t, int>>* characters = nullptr);
+int getCharByteCount(char character);
 
 /*
 
@@ -38,6 +42,33 @@ AreaBuffer 需要连带清理它的第一位
 
 */
 
+struct RenderBlockView {
+    const RenderStyle& style;
+    const std::string_view text;
+    const int width;
+    const int offsetInChar;
+    const bool space = false;
+    const int columnOffset = 0;
+    std::string Render() const;
+    std::string Render(RenderStyle& prevStyle) const;
+};
+
+class BlocksWidthIterator {
+public:
+    explicit BlocksWidthIterator(const std::vector<RenderBlock>& blocks);
+    void step(int width);
+    RenderBlockView current() const;
+    int blockColumn() const { return column - columnInBlock; }
+    const RenderBlock& block() const;
+    RenderBlockView currentChar() const;
+
+private:
+    const std::vector<RenderBlock>& blocks;
+    size_t blockIdx = 0;
+    int columnInBlock = 0;
+    int column = 0;
+};
+
 class RenderBlock {
 public:
     RenderBlock(std::string text = "", RenderStyle style = {}) : style(style) {
@@ -53,9 +84,8 @@ public:
     std::string Render(RenderStyle& prevStyle) const;
     int getWidth() const;
     // offset 为终端列偏移；越界时抛出 std::out_of_range。
-    RenderBlock at(int offset) const;
-    // Returns the character and the requested column's offset within it.
-    std::pair<RenderBlock, int> atChar(int offset) const;
+    RenderBlockView at(int offset) const;
+    RenderBlockView takeView(int offset, int width) const;
     bool operator==(const RenderBlock& other) const;
     bool operator!=(const RenderBlock& other) const;
     std::optional<RenderBlock> operator-(const RenderBlock& other) const;

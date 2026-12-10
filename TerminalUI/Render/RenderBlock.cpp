@@ -7,6 +7,61 @@
 
 namespace TerminalUI {
 
+int getCharByteCount(char character) {
+    const auto c = static_cast<unsigned char>(character);
+    if ((c & 0x80) == 0) return 1;
+    if ((c & 0xC0) != 0xC0) return 0;
+    if ((c & 0xE0) == 0xC0) return 2;
+    if ((c & 0xF0) == 0xE0) return 3;
+    if ((c & 0xF8) == 0xF0) return 4;
+    return 0;
+}
+
+std::string RenderBlockView::Render() const {
+    return style.Render() + (space ? std::string(static_cast<size_t>(width), ' ') : std::string(text));
+}
+
+std::string RenderBlockView::Render(RenderStyle& prevStyle) const {
+    const std::string output = space ? std::string(static_cast<size_t>(width), ' ') : std::string(text);
+    if (prevStyle == style) return output;
+    prevStyle = style;
+    return style.Render() + output;
+}
+
+BlocksWidthIterator::BlocksWidthIterator(const std::vector<RenderBlock>& blocks)
+    : blocks(blocks) {}
+
+const RenderBlock& BlocksWidthIterator::block() const {
+    return blocks.at(blockIdx);
+}
+
+RenderBlockView BlocksWidthIterator::current() const {
+    if (block().isSpace()) return {block().getStyle(), {}, block().getWidth() - columnInBlock, 0, true};
+    return block().takeView(columnInBlock, block().getWidth() - columnInBlock);
+}
+
+RenderBlockView BlocksWidthIterator::currentChar() const {
+    if (block().isSpace()) return {block().getStyle(), {}, 1, 0, true};
+    return block().at(columnInBlock);
+}
+
+void BlocksWidthIterator::step(int width) {
+    if (width < 0) throw std::invalid_argument("negative iterator step");
+    column += width;
+    while (blockIdx < blocks.size()) {
+        const int remaining = block().getWidth() - columnInBlock;
+        if (width < remaining) {
+            columnInBlock += width;
+            return;
+        }
+        width -= remaining;
+        ++blockIdx;
+        columnInBlock = 0;
+        if (width == 0) return;
+    }
+    if (width != 0) throw std::out_of_range("BlocksWidthIterator step");
+}
+
 // 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
 int getTextVisualWidth(const std::string& text,
                        std::vector<std::pair<size_t, int>>* characters) {
@@ -23,7 +78,7 @@ int getTextVisualWidth(const std::string& text,
         if ((c & 0x80) == 0) {
             cp = c;
         } else {
-            size_t expected = 0;
+            size_t expected = static_cast<size_t>(getCharByteCount(text[pos]));
             char32_t decoded = 0;
             if ((c & 0xE0) == 0xC0) {
                 expected = 2;
@@ -115,25 +170,42 @@ void RenderBlock::setSpace(int width) {
     textWidthCache = -1;
 }
 
-RenderBlock RenderBlock::at(int offset) const { return atChar(offset).first; }
-
-std::pair<RenderBlock, int> RenderBlock::atChar(int offset) const {
+RenderBlockView RenderBlock::at(int offset) const {
     if (offset < 0 || offset >= getWidth())
         throw std::out_of_range("RenderBlock offset out of range");
-    if (isSpace()) return {RenderBlock("", style), 0};
-
-    std::vector<std::pair<size_t, int>> characters;
-    getTextVisualWidth(text, &characters);
+    if (isSpace()) return {style, std::string_view{}, 1, 0, true};
     size_t pos = 0;
     int column = 0;
-    for (const auto& [bytes, width] : characters) {
+    while (pos < text.size()) {
+        int bytes = getCharByteCount(text[pos]);
+        if (bytes == 0 || pos + static_cast<size_t>(bytes) > text.size()) bytes = 1;
+        const int width = getTextVisualWidth(text.substr(pos, static_cast<size_t>(bytes)));
         if (offset >= column && offset - column < width)
-            return {RenderBlock(text.substr(pos, bytes), style),
-                    offset - column};
+            return {style, std::string_view(text).substr(pos, static_cast<size_t>(bytes)), width, offset - column};
         pos += bytes;
         column += width;
     }
     throw std::out_of_range("RenderBlock offset out of range");
+}
+
+RenderBlockView RenderBlock::takeView(int offset, int width) const {
+    if (offset < 0 || width < 0 || offset + width > getWidth())
+        throw std::out_of_range("RenderBlock view interval out of range");
+    if (isSpace()) return {style, std::string_view{}, width, 0, true};
+    if (width == 0) return {style, std::string_view(text).substr(0, 0), 0, 0};
+    auto first = at(offset);
+    size_t begin = static_cast<size_t>(first.text.data() - text.data());
+    int endColumn = offset + width;
+    size_t end = begin;
+    int col = offset - first.offsetInChar;
+    while (end < text.size() && col < endColumn) {
+        int bytes = getCharByteCount(text[end]);
+        if (bytes == 0 || end + static_cast<size_t>(bytes) > text.size()) bytes = 1;
+        const int charWidth = getTextVisualWidth(text.substr(end, static_cast<size_t>(bytes)));
+        end += static_cast<size_t>(bytes);
+        col += charWidth;
+    }
+    return {style, std::string_view(text).substr(begin, end - begin), col - (offset - first.offsetInChar), first.offsetInChar, false, offset - first.offsetInChar};
 }
 
 bool RenderBlock::operator==(const RenderBlock& other) const {

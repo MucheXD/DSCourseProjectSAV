@@ -28,3 +28,4 @@ else()
     target_compile_options(terminalui PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(dscpsav PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+

@@ -10,16 +10,6 @@
 
 namespace TerminalUI {
 
-namespace {
-// Advance a block index and its starting column to contain position.
-void seekBlock(const std::vector<RenderBlock>& blocks, int position,
-               size_t& index, int& start) {
-    while (index < blocks.size() &&
-           position >= start + blocks[index].getWidth())
-        start += blocks[index++].getWidth();
-}
-}  // namespace
-
 AreaBuffer::AreaBuffer(Size sz) : size(sz) {
     if (sz.w < 0 || sz.h < 0) throw std::invalid_argument("negative area size");
     buf.resize(static_cast<size_t>(sz.h));
@@ -212,29 +202,33 @@ std::vector<bool> AreaBuffer::operator-(const AreaBuffer& other) const {
     const int w = std::max(size.w, other.size.w);
     const int h = std::max(size.h, other.size.h);
     std::vector<bool> diff(static_cast<size_t>(w) * h, true);
-    for (int y = 0; y < h; ++y) {
-        if (y >= size.h || y >= other.size.h) continue;
-        const auto& arow = buf.at(static_cast<size_t>(y));
-        const auto& brow = other.buf.at(static_cast<size_t>(y));
-        const int cols = std::min(size.w, other.size.w);
-        size_t ai = 0, bi = 0;
-        int aStart = 0, bStart = 0;
-        for (int x = 0; x < cols; ++x) {
-            const size_t at = static_cast<size_t>(y) * w + x;
-            seekBlock(arow, x, ai, aStart);
-            seekBlock(brow, x, bi, bStart);
-            const auto& ab = arow.at(ai);
-            const auto& bb = brow.at(bi);
-            if (aStart == x && bStart == x && ab.getWidth() == bb.getWidth() &&
-                ab == bb) {
-                std::fill(diff.begin() + at, diff.begin() + at + ab.getWidth(),
-                          false);
-                x += ab.getWidth() - 1;
+    const int cols = std::min(size.w, other.size.w);
+    const int rows = std::min(size.h, other.size.h);
+    for (int y = 0; y < rows; ++y) {
+        BlocksWidthIterator a(buf.at(static_cast<size_t>(y)));
+        BlocksWidthIterator b(other.buf.at(static_cast<size_t>(y)));
+        const size_t base = static_cast<size_t>(y) * w;
+        for (int x = 0; x < cols;) {
+            // 同起点同宽且内容一致时整块跳过，不必逐字符比较
+            if (a.blockColumn() == x && b.blockColumn() == x &&
+                a.block().getWidth() == b.block().getWidth() &&
+                a.block() == b.block()) {
+                const int width = std::min(a.block().getWidth(), cols - x);
+                std::fill(diff.begin() + base + x,
+                          diff.begin() + base + x + width, false);
+                a.step(width);
+                b.step(width);
+                x += width;
                 continue;
             }
-            auto [ac, acOffset] = ab.atChar(x - aStart);
-            auto [bc, bcOffset] = bb.atChar(x - bStart);
-            if (ac == bc && acOffset == bcOffset) diff[at] = false;
+            const auto ac = a.currentChar();
+            const auto bc = b.currentChar();
+            if (ac.text == bc.text && ac.style == bc.style &&
+                ac.offsetInChar == bc.offsetInChar && ac.space == bc.space)
+                diff[base + x] = false;
+            a.step(1);
+            b.step(1);
+            ++x;
         }
     }
     return diff;
@@ -263,34 +257,35 @@ std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
         throw std::invalid_argument("diff smaller than buffer size");
     std::string result;
     for (int y = 0; y < size.h; ++y) {
-        int x = 0;
+        const size_t base = static_cast<size_t>(y) * size.w;
         bool active = false;
         RenderStyle style;
-        const auto& row = buf.at(static_cast<size_t>(y));
-        size_t index = 0;
-        while (x < size.w) {
-            const auto& block = row.at(index++);
-            assert(x + block.getWidth() <= size.w);
-            for (int offset = 0; offset < block.getWidth();) {
-                RenderBlock ch = block.at(offset);
-                const int width = ch.getWidth();
-                bool dirty = false;
-                for (int i = 0; i < width; ++i)
-                    dirty =
-                        dirty ||
-                        diff[static_cast<size_t>(y) * size.w + x + offset + i];
-                if (dirty) {
-                    if (!active) {
-                        result += "\033[" + std::to_string(y + 1) + ";" +
-                                  std::to_string(x + offset + 1) + "H\033[0m";
-                        style = RenderStyle{};
-                    }
-                    result += ch.Render(style);
+        int x = 0;
+        for (const auto& block : buf.at(static_cast<size_t>(y))) {
+            const int width = block.getWidth();
+            assert(x + width <= size.w);
+            // 按连续的脏列成段输出，整段只取一次视图
+            for (int offset = 0; offset < width;) {
+                if (!diff[base + x + offset]) {
+                    active = false;
+                    ++offset;
+                    continue;
                 }
-                active = dirty;
-                offset += width;
+                int end = offset;
+                while (end < width && diff[base + x + end]) ++end;
+                const RenderBlockView view = block.takeView(offset, end - offset);
+                if (!active) {
+                    // 视图可能已向外对齐到字符起点，光标需落在首字符上
+                    result += "\033[" + std::to_string(y + 1) + ";" +
+                              std::to_string(x + offset - view.columnOffset + 1) +
+                              "H\033[0m";
+                    style = RenderStyle{};
+                }
+                result += view.Render(style);
+                active = true;
+                offset = end;
             }
-            x += block.getWidth();
+            x += width;
         }
         if (active) result += "\033[0m";
     }

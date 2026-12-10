@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "../Render/Types.hpp"
 #include "../Render/RenderTiming.hpp"
+#include "../Render/Types.hpp"
 #include "LogicComponent.hpp"
 
 namespace TerminalUI {
@@ -26,7 +26,7 @@ public:
         return isHorizontal ? Size{sizeInDirection, size}
                             : Size{size, sizeInDirection};
     }
-    AreaBuffer Render(Size sz, bool [[maybe_unused]] focused = false) override {
+    AreaBuffer Render(Size sz, [[maybe_unused]] bool focused = false) override {
         std::vector<int> alloted;
         {
             Timing::Scope timing(Timing::LayoutSizes);
@@ -34,10 +34,11 @@ public:
         }
         if (children.empty()) return AreaBuffer(sz);
         AreaBuffer buffer;
-        for (int i = 0; i < children.size(); ++i) {
+        for (size_t i = 0; i < children.size(); ++i) {
             Size childSize =
                 isHorizontal ? Size{alloted[i], sz.h} : Size{sz.w, alloted[i]};
-            AreaBuffer child = children[i]->Render(childSize, i == focusing);
+            AreaBuffer child = children[i]->Render(
+                childSize, focusing >= 0 && i == static_cast<size_t>(focusing));
             if (child.getSize() != childSize)
                 throw std::invalid_argument(
                     "child Render size does not match requested size");
@@ -57,7 +58,8 @@ public:
     }
 
     bool onEvent(Event e) override {
-        if (focusing < children.size()) return false;
+        if (focusing < 0 || static_cast<size_t>(focusing) >= children.size())
+            return false;
         if (children.at(focusing)->onEvent(e)) return true;
         if (e.type != Event::Type::Arrow) return false;
         if (isHorizontal) {
@@ -65,7 +67,8 @@ public:
                 focusing--;
                 return true;
             }
-            if (e == Event::Arrow::Right && focusing < children.size() - 1) {
+            if (e == Event::Arrow::Right &&
+                static_cast<size_t>(focusing) < children.size() - 1) {
                 focusing++;
                 return true;
             }
@@ -74,7 +77,8 @@ public:
                 focusing--;
                 return true;
             }
-            if (e == Event::Arrow::Down && focusing < children.size() - 1) {
+            if (e == Event::Arrow::Down &&
+                static_cast<size_t>(focusing) < children.size() - 1) {
                 focusing++;
                 return true;
             }
