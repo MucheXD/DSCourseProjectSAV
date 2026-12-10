@@ -12,12 +12,6 @@ namespace TerminalUI {
 
 class RenderBlock;
 
-// 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
-int getTextVisualWidth(
-    const std::string& text,
-    std::vector<std::pair<size_t, int>>* characters = nullptr);
-int getCharByteCount(char character);
-
 /*
 
 RenderBlock 设计思路
@@ -43,7 +37,7 @@ AreaBuffer 需要连带清理它的第一位
 */
 
 struct RenderBlockView {
-    const RenderStyle& style;
+    const RenderStyle style;
     const std::string_view text;
     const int width;
     const int offsetInChar;

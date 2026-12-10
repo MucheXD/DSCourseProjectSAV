@@ -7,6 +7,13 @@
 
 namespace TerminalUI {
 
+namespace {
+
+struct DecodedCharMeta {
+    size_t byteCount;
+    int width;
+};
+
 int getCharByteCount(char character) {
     const auto c = static_cast<unsigned char>(character);
     if ((c & 0x80) == 0) return 1;
@@ -17,12 +24,90 @@ int getCharByteCount(char character) {
     return 0;
 }
 
+DecodedCharMeta decodeFirstChar(const char* data, size_t size) {
+    if (size == 0) return {0, 0};
+    const auto byte = [&](size_t i) {
+        return static_cast<unsigned char>(data[i]);
+    };
+    const unsigned char c = byte(0);
+    char32_t cp = '?';
+    size_t length = 1;
+    if ((c & 0x80) == 0) {
+        cp = c;
+    } else {
+        const size_t expected = static_cast<size_t>(getCharByteCount(data[0]));
+        char32_t decoded = 0;
+        if ((c & 0xE0) == 0xC0)
+            decoded = c & 0x1F;
+        else if ((c & 0xF0) == 0xE0)
+            decoded = c & 0x0F;
+        else if ((c & 0xF8) == 0xF0)
+            decoded = c & 0x07;
+        if (expected >= 2 && expected <= size) {
+            bool valid = true;
+            for (size_t i = 1; i < expected; ++i) {
+                const unsigned char next = byte(i);
+                if ((next & 0xC0) != 0x80) {
+                    valid = false;
+                    break;
+                }
+                decoded = (decoded << 6) | (next & 0x3F);
+            }
+            if (valid && !((expected == 2 && decoded < 0x80) ||
+                           (expected == 3 && decoded < 0x800) ||
+                           (expected == 4 && decoded < 0x10000) ||
+                           (decoded >= 0xD800 && decoded <= 0xDFFF) ||
+                           decoded > 0x10FFFF)) {
+                cp = decoded;
+                length = expected;
+            }
+        }
+    }
+    int width = 1;
+    if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0))
+        width = 0;
+    else if (cp >= 0x1100 && (cp <= 0x115F || cp == 0x2329 || cp == 0x232A ||
+                              (cp >= 0x2E80 && cp <= 0xA4CF && cp != 0x303F) ||
+                              (cp >= 0xAC00 && cp <= 0xD7A3) ||
+                              (cp >= 0xF900 && cp <= 0xFAFF) ||
+                              (cp >= 0xFE10 && cp <= 0xFE19) ||
+                              (cp >= 0xFE30 && cp <= 0xFE6F) ||
+                              (cp >= 0xFF01 && cp <= 0xFF60) ||
+                              (cp >= 0xFFE0 && cp <= 0xFFE6) ||
+                              (cp >= 0x20000 && cp <= 0x3FFFF)))
+        width = 2;
+    return {length, width};
+}
+
+// 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
+int getTextVisualWidth(
+    const std::string& text,
+    std::vector<std::pair<size_t, int>>* characters = nullptr) {
+    Timing::Scope timing(Timing::TextWidth);
+    int width = 0;
+    for (size_t pos = 0; pos < text.size();) {
+        const DecodedCharMeta decoded =
+            decodeFirstChar(text.data() + pos, text.size() - pos);
+        pos += decoded.byteCount;
+        width += decoded.width;
+        if (characters)
+            characters->emplace_back(decoded.byteCount, decoded.width);
+    }
+    return width;
+}
+
+}  // namespace
+
 std::string RenderBlockView::Render() const {
-    return style.Render() + (space ? std::string(static_cast<size_t>(width), ' ') : std::string(text));
+    return style.Render() + (space
+                                 ? std::string(static_cast<size_t>(width), ' ')
+                                 : std::string(text));
 }
 
 std::string RenderBlockView::Render(RenderStyle& prevStyle) const {
-    const std::string output = space ? std::string(static_cast<size_t>(width), ' ') : std::string(text);
+    const std::string output =
+        space ? std::string(static_cast<size_t>(width), ' ')
+              : std::string(text);
     if (prevStyle == style) return output;
     prevStyle = style;
     return style.Render() + output;
@@ -36,7 +121,12 @@ const RenderBlock& BlocksWidthIterator::block() const {
 }
 
 RenderBlockView BlocksWidthIterator::current() const {
-    if (block().isSpace()) return {block().getStyle(), {}, block().getWidth() - columnInBlock, 0, true};
+    if (block().isSpace())
+        return {block().getStyle(),
+                {},
+                block().getWidth() - columnInBlock,
+                0,
+                true};
     return block().takeView(columnInBlock, block().getWidth() - columnInBlock);
 }
 
@@ -60,77 +150,6 @@ void BlocksWidthIterator::step(int width) {
         if (width == 0) return;
     }
     if (width != 0) throw std::out_of_range("BlocksWidthIterator step");
-}
-
-// 逐个解码 UTF-8 码点并累计显示宽度；无效字节按 '?' 处理
-int getTextVisualWidth(const std::string& text,
-                       std::vector<std::pair<size_t, int>>* characters) {
-    Timing::Scope timing(Timing::TextWidth);
-    int width = 0;
-    for (size_t pos = 0; pos < text.size();) {
-        const size_t start = pos;
-        const auto byte = [&](size_t i) {
-            return static_cast<unsigned char>(text[i]);
-        };
-        unsigned char c = byte(pos);
-        char32_t cp = '?';
-        size_t length = 1;
-        if ((c & 0x80) == 0) {
-            cp = c;
-        } else {
-            size_t expected = static_cast<size_t>(getCharByteCount(text[pos]));
-            char32_t decoded = 0;
-            if ((c & 0xE0) == 0xC0) {
-                expected = 2;
-                decoded = c & 0x1F;
-            } else if ((c & 0xF0) == 0xE0) {
-                expected = 3;
-                decoded = c & 0x0F;
-            } else if ((c & 0xF8) == 0xF0) {
-                expected = 4;
-                decoded = c & 0x07;
-            }
-            if (expected != 0 && expected <= text.size() - pos) {
-                bool valid = true;
-                for (size_t i = 1; i < expected; ++i) {
-                    unsigned char next = byte(pos + i);
-                    if ((next & 0xC0) != 0x80) {
-                        valid = false;
-                        break;
-                    }
-                    decoded = (decoded << 6) | (next & 0x3F);
-                }
-                if (valid && !((expected == 2 && decoded < 0x80) ||
-                               (expected == 3 && decoded < 0x800) ||
-                               (expected == 4 && decoded < 0x10000) ||
-                               (decoded >= 0xD800 && decoded <= 0xDFFF) ||
-                               decoded > 0x10FFFF)) {
-                    cp = decoded;
-                    length = expected;
-                }
-            }
-        }
-        pos += length;
-
-        int charWidth = 1;
-        if (cp < 0x20 || (cp >= 0x7F && cp < 0xA0)) {
-            charWidth = 0;
-        } else if (cp >= 0x1100 &&
-                   (cp <= 0x115F || cp == 0x2329 || cp == 0x232A ||
-                    (cp >= 0x2E80 && cp <= 0xA4CF && cp != 0x303F) ||
-                    (cp >= 0xAC00 && cp <= 0xD7A3) ||
-                    (cp >= 0xF900 && cp <= 0xFAFF) ||
-                    (cp >= 0xFE10 && cp <= 0xFE19) ||
-                    (cp >= 0xFE30 && cp <= 0xFE6F) ||
-                    (cp >= 0xFF01 && cp <= 0xFF60) ||
-                    (cp >= 0xFFE0 && cp <= 0xFFE6) ||
-                    (cp >= 0x20000 && cp <= 0x3FFFF))) {
-            charWidth = 2;
-        }
-        width += charWidth;
-        if (characters) characters->emplace_back(pos - start, charWidth);
-    }
-    return width;
 }
 
 std::string RenderBlock::Render(RenderStyle& prevStyle) const {
@@ -178,10 +197,15 @@ RenderBlockView RenderBlock::at(int offset) const {
     int column = 0;
     while (pos < text.size()) {
         int bytes = getCharByteCount(text[pos]);
-        if (bytes == 0 || pos + static_cast<size_t>(bytes) > text.size()) bytes = 1;
-        const int width = getTextVisualWidth(text.substr(pos, static_cast<size_t>(bytes)));
+        if (bytes == 0 || pos + static_cast<size_t>(bytes) > text.size())
+            bytes = 1;
+        const int width =
+            decodeFirstChar(text.data() + pos, text.size() - pos).width;
         if (offset >= column && offset - column < width)
-            return {style, std::string_view(text).substr(pos, static_cast<size_t>(bytes)), width, offset - column};
+            return {
+                style,
+                std::string_view(text).substr(pos, static_cast<size_t>(bytes)),
+                width, offset - column};
         pos += bytes;
         column += width;
     }
@@ -200,12 +224,19 @@ RenderBlockView RenderBlock::takeView(int offset, int width) const {
     int col = offset - first.offsetInChar;
     while (end < text.size() && col < endColumn) {
         int bytes = getCharByteCount(text[end]);
-        if (bytes == 0 || end + static_cast<size_t>(bytes) > text.size()) bytes = 1;
-        const int charWidth = getTextVisualWidth(text.substr(end, static_cast<size_t>(bytes)));
+        if (bytes == 0 || end + static_cast<size_t>(bytes) > text.size())
+            bytes = 1;
+        const int charWidth =
+            decodeFirstChar(text.data() + end, text.size() - end).width;
         end += static_cast<size_t>(bytes);
         col += charWidth;
     }
-    return {style, std::string_view(text).substr(begin, end - begin), col - (offset - first.offsetInChar), first.offsetInChar, false, offset - first.offsetInChar};
+    return {style,
+            std::string_view(text).substr(begin, end - begin),
+            col - (offset - first.offsetInChar),
+            first.offsetInChar,
+            false,
+            offset - first.offsetInChar};
 }
 
 bool RenderBlock::operator==(const RenderBlock& other) const {
