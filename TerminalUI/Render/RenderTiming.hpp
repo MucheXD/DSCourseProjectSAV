@@ -12,7 +12,7 @@ namespace TerminalUI::Timing {
 enum Stage { Frame, TerminalSize, Compose, LayoutSizes, Fill, Blit, SetBlock,
              Normalize, TextWidth, Diff, Encode, Write, Flush, Save,
              CopyInterval, BlockCopy, BlockCrop, BlockPush, FindBlock,
-             Erase, Insert, FindWidth, Count };
+             Erase, Insert, FindWidth, WidthHit, Count };
 struct Sample {
     std::uint64_t calls = 0;
     double inclusive = 0;
@@ -52,6 +52,12 @@ public:
     Scope& operator=(const Scope&) = delete;
 };
 
+// 只计次数、不计时间的埋点，用于开销本身极小的分支（如缓存命中）。
+inline void hit(Stage stage) {
+    if (!active) return;
+    ++samples[stage].calls;
+}
+
 inline bool begin() {
     static const bool enabled = std::getenv("TUI_TIMING_CSV") != nullptr;
     samples = {};
@@ -72,7 +78,7 @@ inline void finish(int width, int height, bool full) {
         "fill", "blit", "set_block", "normalize", "text_width", "diff",
         "encode", "write", "flush", "save", "copy_interval", "block_copy",
         "block_crop", "block_push", "find_block", "erase", "insert",
-        "find_width"};
+        "find_width", "width_hit"};
     ++frame;
     for (int i = 0; i < Count; ++i) {
         const auto& s = samples[i];

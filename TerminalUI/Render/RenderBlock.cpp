@@ -88,9 +88,10 @@ std::string RenderBlock::Render(RenderStyle& prevStyle) const {
 int RenderBlock::getWidth() const {
     if (isSpace())
         return spaceWidth;
-    else if (textWidthCache != -1)
+    else if (textWidthCache != -1) {
+        Timing::hit(Timing::WidthHit);
         return textWidthCache;
-    else
+    } else
         return textWidthCache = getTextVisualWidth(text);
 }
 
@@ -172,9 +173,10 @@ void RenderBlock::take(int width, bool useEllipsis, bool left) {
         return;
     }
     std::vector<std::pair<size_t, int>> characters;
-    int originalWidth = textWidthCache != -1
-                            ? textWidthCache
-                            : getTextVisualWidth(text, &characters);
+    int originalWidth = textWidthCache;
+    // 需要截断时需要拿到字符边界，因此必须调用一次 getTextVisualWidth
+    if (originalWidth < 0 || originalWidth > width)
+        originalWidth = getTextVisualWidth(text, &characters);
     textWidthCache = originalWidth;
     if (originalWidth <= width) return;
     if (width == 0) {
