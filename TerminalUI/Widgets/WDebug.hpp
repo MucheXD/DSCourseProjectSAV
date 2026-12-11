@@ -13,7 +13,7 @@ namespace TerminalUI {
 // Debug Widget 允许手动设定期望大小，整块填充同一种随机颜色
 class WDebug : public WidgetBase {
 public:
-    WDebug(Size size = {1, 1}) : preferredSize(size) {}
+    WDebug(Size size = {1, 1}) { preferredSize = size; }
 
     AreaBuffer Render(Size size, bool focused = false) override {
         AreaBuffer buf = AreaBuffer(size);
@@ -23,9 +23,12 @@ public:
         return buf;
     }
     void setPreferredSize(Size size) { preferredSize = size; };
-    Size getPreferredSize() override { return preferredSize; };
+    Size getPreferredSize() override { return preferredSize; }
+    bool isFocusable() override { return true; };
 
 private:
+    Size preferredSize = {1, 1};
+
     // 亮色前景 + 暗色背景的随机真彩色，保证字符可读
     static RenderStyle randomStyle(bool inv = false) {
         auto randWithin = [](int lo, int hi) {
@@ -38,8 +41,6 @@ private:
         if (inv) std::swap(fg, bg);
         return RenderStyle(fg, bg);
     }
-
-    Size preferredSize = {1, 1};
 };
 
 }  // namespace TerminalUI

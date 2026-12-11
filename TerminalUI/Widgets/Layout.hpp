@@ -7,8 +7,13 @@
 
 #include "../Render/LogicComponent.hpp"
 #include "../Render/Types.hpp"
+#include "WSpace.hpp"
 
 namespace TerminalUI {
+
+namespace {
+static WSpace* globalSpacer = new WSpace({0, 0});
+}
 
 class Layout : public LogicComponent {
 public:
@@ -24,10 +29,10 @@ public:
         return isHorizontal ? Size{sizeInDirection, size}
                             : Size{size, sizeInDirection};
     }
-    AreaBuffer Render(Size sz, [[maybe_unused]] bool focused = false) override {
+    AreaBuffer Render(Size sz, bool focused = false) override {
+        if (children.empty()) return AreaBuffer(sz);
         const std::vector<int> alloted =
             calculateAllotedSizes(sz.extent(isHorizontal));
-        if (children.empty()) return AreaBuffer(sz);
         AreaBuffer buffer;
         for (size_t i = 0; i < children.size(); ++i) {
             Size childSize =
@@ -53,33 +58,26 @@ public:
         preferredScales.push_back(scaleWeight);
     }
 
-    bool onEvent(Event e) override {
-        if (focusing < 0 || static_cast<size_t>(focusing) >= children.size())
-            return false;
-        if (children.at(focusing)->onEvent(e)) return true;
-        if (e.type != Event::Type::Arrow) return false;
-        if (isHorizontal) {
-            if (e == Event::Arrow::Left && focusing > 0) {
-                focusing--;
-                return true;
-            }
-            if (e == Event::Arrow::Right &&
-                static_cast<size_t>(focusing) < children.size() - 1) {
-                focusing++;
-                return true;
-            }
-        } else {
-            if (e == Event::Arrow::Up && focusing > 0) {
-                focusing--;
-                return true;
-            }
-            if (e == Event::Arrow::Down &&
-                static_cast<size_t>(focusing) < children.size() - 1) {
-                focusing++;
-                return true;
-            }
-        }
+    void addSpacer() { addChild(globalSpacer, INT32_MAX); }
+
+    // 有任一子组件可聚焦时，本容器才可被父容器聚焦。
+    bool isFocusable() override {
+        for (LogicComponent* child : children)
+            if (child->isFocusable()) return true;
         return false;
+    }
+
+    bool onEvent(Event e) override {
+        if (focusing >= 0 && static_cast<size_t>(focusing) < children.size() &&
+            children[static_cast<size_t>(focusing)]->onEvent(e))
+            return true;
+        if (e.type != Event::Type::Arrow) return false;
+        const bool forward =
+            isHorizontal ? e == Event::Arrow::Right : e == Event::Arrow::Down;
+        const bool backward =
+            isHorizontal ? e == Event::Arrow::Left : e == Event::Arrow::Up;
+        if (!forward && !backward) return false;
+        return moveFocus(forward ? 1 : -1);
     }
 
 private:
@@ -88,6 +86,34 @@ private:
     std::vector<int> preferredScales;
     std::vector<LogicComponent*> children;
     int focusing = 0;
+
+    // 目前认为父组件因为状态改变暂时选中不可聚焦子组件是可接受的行为
+    // // 把焦点收敛到某个可聚焦子组件，跳过不可聚焦的组件。
+    // void ensureFocus() {
+    //     if (focusing >= 0 && static_cast<size_t>(focusing) < children.size()
+    //     &&
+    //         children[static_cast<size_t>(focusing)]->isFocusable())
+    //         return;
+    //     focusing = -1;
+    //     for (size_t i = 0; i < children.size(); ++i) {
+    //         if (children[i]->isFocusable()) {
+    //             focusing = static_cast<int>(i);
+    //             return;
+    //         }
+    //     }
+    // }
+
+    // 沿 step 方向找下一个可聚焦子组件，越界则保持原状。
+    bool moveFocus(int step) {
+        const int n = static_cast<int>(children.size());
+        for (int i = focusing + step; i >= 0 && i < n; i += step) {
+            if (children[static_cast<size_t>(i)]->isFocusable()) {
+                focusing = i;
+                return true;
+            }
+        }
+        return false;
+    }
 
     /*
     记 w[i] 为 child 期望尺寸, s[i] 为 scale 份额（无有效 scale 时均分）,

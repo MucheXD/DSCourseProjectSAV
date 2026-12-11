@@ -11,6 +11,7 @@ public:
     virtual Size getPreferredSize() = 0;
     virtual AreaBuffer Render(Size sz, bool focused = false) = 0;
     virtual bool onEvent([[maybe_unused]] Event e) { return false; }
+    virtual bool isFocusable() { return false; }
 };
 
 /*

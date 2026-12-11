@@ -5,6 +5,8 @@
 #include "Render/Renderer.hpp"
 #include "Widgets/Layout.hpp"
 #include "Widgets/WDebug.hpp"
+#include "Widgets/WLabel.hpp"
+#include "Widgets/WSpace.hpp"
 
 int main() {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
@@ -12,8 +14,9 @@ int main() {
     TerminalUI::Layout root;
     TerminalUI::Layout* v = new TerminalUI::Layout(false);
     root.addChild(v);
-    v->addChild(new TerminalUI::WDebug({8, 1}), 1);
-    v->addChild(new TerminalUI::WDebug({1, 1}), 2);
+    v->addChild(new TerminalUI::WDebug({8, 2}), 1);
+    v->addSpacer();
+    v->addChild(new TerminalUI::WLabel("Hello, World!"), 1);
     root.addChild(new TerminalUI::WDebug({1, 1}));
 
     TerminalUI::Renderer renderer(&root);
