@@ -31,10 +31,10 @@ private:
         auto randWithin = [](int lo, int hi) {
             return lo + std::rand() % (hi - lo + 1);
         };
-        int fg = (randWithin(128, 255) << 16) | (randWithin(128, 255) << 8) |
-                 randWithin(128, 255);
-        int bg = (randWithin(0, 128) << 16) | (randWithin(0, 128) << 8) |
-                 randWithin(0, 128);
+        int fg = (randWithin(192, 255) << 16) | (randWithin(192, 255) << 8) |
+                 randWithin(192, 255);
+        int bg = (randWithin(0, 64) << 16) | (randWithin(0, 64) << 8) |
+                 randWithin(0, 64);
         if (inv) std::swap(fg, bg);
         return RenderStyle(fg, bg);
     }

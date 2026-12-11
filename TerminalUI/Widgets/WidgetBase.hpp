@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Compositor/LogicComponent.hpp"
 #include "../Render/AreaBuffer.hpp"
+#include "../Render/LogicComponent.hpp"
 #include "../Render/Types.hpp"
 
 namespace TerminalUI {

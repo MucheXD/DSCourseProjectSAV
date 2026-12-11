@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Compositor/LogicComponent.hpp"
+#include "./Render/LogicComponent.hpp"
 #include "SystemInterface.hpp"
 
 namespace TerminalUI {

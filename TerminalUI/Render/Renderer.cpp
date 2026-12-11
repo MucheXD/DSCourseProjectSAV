@@ -29,7 +29,7 @@ int Renderer::run() {
 bool Renderer::updatePage() {
     if (!rootComponent) return false;
     const Size terminalSize = getTerminalSize();
-    AreaBuffer currentFrame = rootComponent->Render(terminalSize);
+    AreaBuffer currentFrame = rootComponent->Render(terminalSize, true);
     if (currentFrame.getSize() != terminalSize)
         throw std::logic_error(
             "root component returned an incorrect frame size");

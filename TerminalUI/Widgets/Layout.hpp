@@ -1,13 +1,12 @@
 #pragma once
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
+#include "../Render/LogicComponent.hpp"
 #include "../Render/Types.hpp"
-#include "LogicComponent.hpp"
 
 namespace TerminalUI {
 
@@ -34,7 +33,8 @@ public:
             Size childSize =
                 isHorizontal ? Size{alloted[i], sz.h} : Size{sz.w, alloted[i]};
             AreaBuffer child = children[i]->Render(
-                childSize, focusing >= 0 && i == static_cast<size_t>(focusing));
+                childSize,
+                focused && focusing >= 0 && i == static_cast<size_t>(focusing));
             if (child.getSize() != childSize)
                 throw std::invalid_argument(
                     "child Render size does not match requested size");
