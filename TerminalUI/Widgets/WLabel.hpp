@@ -3,8 +3,8 @@
 #include <string>
 #include <utility>
 
-#include "WidgetBase.hpp"
 #include "../Render/RenderStyle.hpp"
+#include "WidgetBase.hpp"
 
 namespace TerminalUI {
 
@@ -14,7 +14,9 @@ public:
 
     explicit WLabel(std::string text = {}, RenderStyle style = {},
                     Alignment alignment = Alignment::Left)
-        : text(std::move(text)), style(std::move(style)), alignment(alignment) {}
+        : text(std::move(text)),
+          style(std::move(style)),
+          alignment(alignment) {}
 
     Size getPreferredSize() override {
         return {RenderBlock(text).getWidth(), 1};
@@ -23,22 +25,23 @@ public:
     AreaBuffer Render(Size size,
                       [[maybe_unused]] bool focused = false) override {
         AreaBuffer buffer(size);
-        if (size.w <= 0 || size.h <= 0 || text.empty()) return buffer;
+        if (size.w <= 0 || size.h <= 0) return buffer;
 
         RenderBlock block(text, style);
         const int textWidth = block.getWidth();
-        int x = 0;
-        if (textWidth <= size.w) {
-            const int remaining = size.w - textWidth;
-            if (alignment == Alignment::Center)
-                x = remaining / 2;
-            else if (alignment == Alignment::Right)
-                x = remaining;
-        } else {
+        if (textWidth > size.w) {
             block.takeLeft(size.w, true);
+        } else {
+            const int padding = size.w - textWidth;
+            const size_t leftPadding = alignment == Alignment::Center
+                                           ? padding / 2
+                                       : alignment == Alignment::Right ? padding
+                                                                       : 0;
+            const size_t rightPadding = padding - leftPadding;
+            block.setText(std::string(leftPadding, ' ') + text +
+                          std::string(rightPadding, ' '));
         }
-
-        buffer.setBlock({x, size.h / 2}, block, size.w - x);
+        buffer.setBlock({0, size.h / 2}, block);
         return buffer;
     }
 
