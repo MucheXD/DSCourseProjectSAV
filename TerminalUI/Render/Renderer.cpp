@@ -11,6 +11,7 @@ int Renderer::run() {
     if (!rootComponent || !updatePage()) return 1;
 
     Size lastTerminalSize = getTerminalSize();
+    std::cout << "\033[?25l";
     while (true) {
         const auto event = waitKey(std::chrono::milliseconds(10));
         if (event) rootComponent->onEvent(*event);
