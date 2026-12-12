@@ -5,8 +5,8 @@ namespace TerminalUI {
 struct Event {
     enum class Type { Control, Alt, Arrow, Raw } type;
     enum class Arrow : char { Up, Down, Left, Right };
-    enum class Ctrl : char { Esc };
-    enum class Key : char { Enter = 0x0a, Backspace = 0x7f, Tab = 0x09 };
+    enum class Ctrl : char { Esc, Enter };
+    enum class Key : char { Backspace = 0x7f, Tab = 0x09 };
     bool operator==(const Arrow& other) const {
         return type == Type::Arrow && data == static_cast<char>(other);
     }
@@ -14,6 +14,8 @@ struct Event {
         if (type != Type::Control) return false;
         // 冷知识: Ctrl+[ 与 Esc 在终端字节层面同构, 所以你可以互相触发
         if (other == Ctrl::Esc && data == 0x5b) return true;
+        // Ctrl+J 与 Enter 同构
+        if (other == Ctrl::Enter && data == 0x4a) return true;
         return false;
     }
     bool operator==(const Key& other) const {

@@ -13,7 +13,8 @@ public:
     using Callback = std::function<void()>;
 
     explicit WButton(std::string text, Callback onClick = {})
-        : label(std::move(text)), onClick(std::move(onClick)) {}
+        : label(std::move(text), {}, WLabel::Alignment::Center),
+          onClick(std::move(onClick)) {}
 
     Size getPreferredSize() override {
         Size size = label.getPreferredSize();
@@ -28,9 +29,8 @@ public:
         const RenderStyle style = focused ? focusedStyle : normalStyle;
         label.setStyle(style);
 
-        const int padding = size.w >= horizontalPadding * 2
-                                ? horizontalPadding
-                                : size.w / 2;
+        const int padding =
+            size.w >= horizontalPadding * 2 ? horizontalPadding : size.w / 2;
         const int labelWidth = size.w - padding * 2;
         RenderBlock background(" ", style);
         buffer.fill({0, 0}, size, background);
@@ -40,7 +40,7 @@ public:
     }
 
     bool onEvent(Event event) override {
-        if (event == Event::Key::Enter) {
+        if (event == Event::Ctrl::Enter) {
             if (onClick) onClick();
             return true;
         }
@@ -53,15 +53,27 @@ public:
     const std::string& getText() const { return label.getText(); }
     void setOnClick(Callback callback) { onClick = std::move(callback); }
 
+    // 文案默认居中，与视觉稿一致；需要左对齐时可显式指定。
+    void setAlignment(WLabel::Alignment value) { label.setAlignment(value); }
+    WLabel::Alignment getAlignment() const { return label.getAlignment(); }
+
+    // 未聚焦/聚焦底色可配置，默认保持原有黑白/反色绿。
+    void setStyles(RenderStyle normal, RenderStyle focused) {
+        normalStyle = std::move(normal);
+        focusedStyle = std::move(focused);
+    }
+    const RenderStyle& getNormalStyle() const { return normalStyle; }
+    const RenderStyle& getFocusedStyle() const { return focusedStyle; }
+
 private:
     static constexpr int horizontalPadding = 1;
-    inline static const RenderStyle normalStyle{RenderStyle::Color::Black,
-                                                RenderStyle::Color::White};
-    inline static const RenderStyle focusedStyle{RenderStyle::Color::White,
-                                                 RenderStyle::Color::Green};
 
     WLabel label;
     Callback onClick;
+    RenderStyle normalStyle{RenderStyle::Color::Black,
+                            RenderStyle::Color::White};
+    RenderStyle focusedStyle{RenderStyle::Color::White,
+                             RenderStyle::Color::Green};
 };
 
 }  // namespace TerminalUI

@@ -12,6 +12,7 @@ public:
         return AreaBuffer(size);
     };
     void setPreferredSize(Size size) { preferredSize = size; };
+    Size getPreferredSize() override { return preferredSize; }
 
 private:
     Size preferredSize = {0, 0};

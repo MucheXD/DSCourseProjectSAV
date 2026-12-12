@@ -11,7 +11,6 @@ int Renderer::run() {
     if (!rootComponent || !updatePage()) return 1;
 
     Size lastTerminalSize = getTerminalSize();
-    int frameIdx = 0;
     while (true) {
         const auto event = waitKey(std::chrono::milliseconds(10));
         if (event) rootComponent->onEvent(*event);
@@ -20,9 +19,6 @@ int Renderer::run() {
         if ((!event && terminalSize == lastTerminalSize)) continue;
         if (!updatePage()) return 1;
         lastTerminalSize = terminalSize;
-        ++frameIdx;
-        std::cout << "\033[1;1H" << frameIdx;
-        std::cout.flush();
     }
 }
 

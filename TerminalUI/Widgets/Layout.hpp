@@ -22,12 +22,16 @@ public:
     void setHorizontal(bool horizontal) { isHorizontal = horizontal; }
     bool getHorizontal() const { return isHorizontal; }
 
+    // 延展方向累加子组件期望长度，非延展方向取最大值。
     Size getPreferredSize() override {
-        int sizeInDirection = 0;
-        for (LogicComponent* child : children)
-            sizeInDirection += child->getPreferredSize().extent(isHorizontal);
-        return isHorizontal ? Size{sizeInDirection, size}
-                            : Size{size, sizeInDirection};
+        int sizeInDirection = 0, crossSize = 0;
+        for (LogicComponent* child : children) {
+            const Size childSize = child->getPreferredSize();
+            sizeInDirection += childSize.extent(isHorizontal);
+            crossSize = std::max(crossSize, childSize.extent(!isHorizontal));
+        }
+        return isHorizontal ? Size{sizeInDirection, crossSize}
+                            : Size{crossSize, sizeInDirection};
     }
     AreaBuffer Render(Size sz, bool focused = false) override {
         if (children.empty()) return AreaBuffer(sz);
@@ -54,8 +58,12 @@ public:
     }
 
     void addChild(LogicComponent* child, int scaleWeight = 0) {
+        // 初始焦点落在第一个可聚焦的子组件上，避免首次按键被空组件吞掉。
+        const bool hadFocus = focusing >= 0;
         children.push_back(child);
         preferredScales.push_back(scaleWeight);
+        if (!hadFocus && child->isFocusable())
+            focusing = static_cast<int>(children.size()) - 1;
     }
 
     void addSpacer() { addChild(globalSpacer, INT32_MAX); }
@@ -81,11 +89,11 @@ public:
     }
 
 private:
-    int offset = 0, size = 0;
+    int offset = 0;
     bool isHorizontal = true;
     std::vector<int> preferredScales;
     std::vector<LogicComponent*> children;
-    int focusing = 0;
+    int focusing = -1;
 
     // 目前认为父组件因为状态改变暂时选中不可聚焦子组件是可接受的行为
     // // 把焦点收敛到某个可聚焦子组件，跳过不可聚焦的组件。

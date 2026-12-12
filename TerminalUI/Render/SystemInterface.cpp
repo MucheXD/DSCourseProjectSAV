@@ -115,8 +115,7 @@ std::optional<Event> waitKey(std::optional<std::chrono::milliseconds> timeout) {
     auto waitReadable = [&]() -> bool {
         if (pending >= 0) return true;
         std::optional<std::chrono::steady_clock::time_point> deadline;
-        if (timeout)
-            deadline = std::chrono::steady_clock::now() + *timeout;
+        if (timeout) deadline = std::chrono::steady_clock::now() + *timeout;
         for (;;) {
             int waitMs = -1;
             if (deadline) {
@@ -130,8 +129,7 @@ std::optional<Event> waitKey(std::optional<std::chrono::milliseconds> timeout) {
             const int result = poll(&pfd, 1, waitMs);
             if (result == -1) {
                 if (errno == EINTR) continue;
-                throw std::system_error(errno, std::generic_category(),
-                                        "poll");
+                throw std::system_error(errno, std::generic_category(), "poll");
             }
             return result > 0;
         }

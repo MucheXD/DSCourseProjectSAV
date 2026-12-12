@@ -295,10 +295,11 @@ std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
                 const RenderBlockView view =
                     block.takeViewByChar(offset, end - offset);
                 if (!active) {
-                    // 视图可能已向外对齐到字符起点，光标需落在首字符上
+                    // 视图可能已向外对齐到字符起点，光标需落在首字符上；
+                    // 视图起点距块首为 view.columnOffset 列（不是 offset 之差）
                     result +=
                         "\033[" + std::to_string(y + 1) + ";" +
-                        std::to_string(x + offset - view.columnOffset + 1) +
+                        std::to_string(x + view.columnOffset + 1) +
                         "H\033[0m";
                     style = RenderStyle{};
                 }
