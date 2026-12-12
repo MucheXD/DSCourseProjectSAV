@@ -18,8 +18,23 @@ add_library(terminalui STATIC
 )
 target_include_directories(terminalui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/TerminalUI)
 
+add_library(sortalgorithm STATIC
+    SortAlgorithm/AlgorithmBase.cpp
+    SortAlgorithm/SortContext.cpp
+    SortAlgorithm/AlgImpls/ABubbleSort.cpp
+    SortAlgorithm/AlgImpls/AInsertionSort.cpp
+)
+target_include_directories(sortalgorithm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/SortAlgorithm)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(sort_tests SortAlgorithm/test.cpp)
+    target_link_libraries(sort_tests PRIVATE sortalgorithm)
+    add_test(NAME sort_tests COMMAND sort_tests)
+endif()
+
 add_executable(dscpsav UserInterface/MainPage.cpp)
-target_link_libraries(dscpsav PRIVATE terminalui)
+target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm)
 
 if(MSVC)
     target_compile_options(terminalui PRIVATE /W4)
