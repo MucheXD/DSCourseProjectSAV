@@ -30,7 +30,7 @@ bool Renderer::updatePage() {
     if (currentFrame.getSize() != terminalSize)
         throw std::logic_error(
             "root component returned an incorrect frame size");
-    if (!lastFrame) {
+    if (!lastFrame || lastFrame->getSize() != currentFrame.getSize()) {
         std::cout << "\033[2J"
                   << "\033[1;1H"
                   << currentFrame.Render(std::vector<bool>(
@@ -38,8 +38,6 @@ bool Renderer::updatePage() {
                          true));
     } else {
         const auto diff = currentFrame - *lastFrame;
-        if (lastFrame->getSize() != currentFrame.getSize())
-            std::cout << "\033[2J";
         std::cout << "\033[1;1H";
         std::cout << currentFrame.Render(diff);
     }
