@@ -1,30 +1,94 @@
 #include "SortContext.hpp"
 
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
 namespace SortAlgorithm {
 void SortContext::reset(bool enableRecording) {
     stats = {};
     currentFunctionDepth = 0;
     recording = enableRecording;
     sortHistory.clear();
+    persistentMarks.assign(recording ? data.size() : 0, Mark::None);
 }
 
-void SortContext::record(const std::vector<SortElement>& data, Type type,
-                         std::initializer_list<std::size_t> indices) {
-    if (!recording) return;
-
-    Step frame{data, std::vector<Type>(data.size(), Type::None),
-               stats.comparisons, stats.swaps, stats.writes};
-    // 已就位标记跨帧保留，比较、交换等高亮仅属于当前帧。
-    if (!sortHistory.empty()) {
-        const auto& previous = sortHistory.back().markedIndices;
-        for (std::size_t i = 0; i < data.size(); ++i) {
-            if (previous.at(i) == Type::MarkSorted)
-                frame.markedIndices[i] = Type::MarkSorted;
-        }
+void SortContext::record(Operation type, std::size_t value) {
+    if (type == Operation::Loop) {
+        ++stats.loopIterations;
+        stats.maxLoopDepth = std::max(stats.maxLoopDepth, value);
+    } else if (type == Operation::AuxiliaryBytes) {
+        stats.auxiliaryBytes = std::max(stats.auxiliaryBytes, value);
+    } else {
+        throw std::invalid_argument("Expected loop depth or auxiliary bytes");
     }
-    if (type == Type::MarkSorted && indices.size() == 0)
-        std::fill(frame.markedIndices.begin(), frame.markedIndices.end(), type);
-    for (auto i : indices) frame.markedIndices.at(i) = type;
-    sortHistory.push_back(std::move(frame));
+}
+
+void SortContext::record(Operation type,
+                         std::initializer_list<std::size_t> indices) {
+    Mark mark = Mark::None;
+    switch (type) {
+        case Operation::FunctionEnter:
+            ++stats.functionCalls;
+            ++currentFunctionDepth;
+            stats.maxFunctionDepth =
+                std::max(stats.maxFunctionDepth, currentFunctionDepth);
+            return;
+        case Operation::FunctionLeave:
+            if (!currentFunctionDepth)
+                throw std::logic_error("Unmatched function leave");
+            --currentFunctionDepth;
+            return;
+        case Operation::Loop:
+        case Operation::AuxiliaryBytes:
+            throw std::invalid_argument("Expected numeric argument");
+        case Operation::Initial:
+            break;
+        case Operation::Finished:
+            stats.elapsed = std::chrono::steady_clock::now() - start;
+            std::fill(persistentMarks.begin(), persistentMarks.end(),
+                      Mark::Sorted);
+            break;
+        case Operation::Compare:
+            ++stats.comparisons;
+            mark = Mark::Compare;
+            break;
+        case Operation::Swap:
+            ++stats.swaps;
+            mark = Mark::Swap;
+            break;
+        case Operation::Write:
+            ++stats.writes;
+            mark = Mark::Write;
+            break;
+        case Operation::Merge:
+            mark = Mark::Merge;
+            break;
+        case Operation::Pivot:
+            mark = Mark::Pivot;
+            break;
+        case Operation::ClearPivot:
+            break;
+        case Operation::MarkSorted:
+            mark = Mark::Sorted;
+            break;
+    }
+    if (recording) {
+        // 临时高亮只覆盖本帧，不改变下一帧的持久标记。
+        if (type == Operation::Pivot || type == Operation::MarkSorted ||
+            type == Operation::ClearPivot) {
+            for (auto i : indices) {
+                if (type != Operation::ClearPivot ||
+                    persistentMarks.at(i) == Mark::Pivot)
+                    persistentMarks.at(i) = mark;
+            }
+        }
+        Step frame{type,        data,        persistentMarks, stats.comparisons,
+                   stats.swaps, stats.writes};
+        if (type != Operation::ClearPivot)
+            for (auto i : indices) frame.markedIndices.at(i) = mark;
+        sortHistory.push_back(std::move(frame));
+    }
+    if (type == Operation::Initial) start = std::chrono::steady_clock::now();
 }
 }  // namespace SortAlgorithm

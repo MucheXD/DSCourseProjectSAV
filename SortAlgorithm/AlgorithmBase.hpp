@@ -22,7 +22,7 @@ public:
 
 protected:
     std::vector<SortElement> data;
-    SortContext context;
+    SortContext context{data};
 
     virtual void sort() = 0;
 };

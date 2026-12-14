@@ -10,13 +10,11 @@ void AlgorithmBase::setData(std::vector<SortElement> input) {
 
 void AlgorithmBase::run(bool recording) {
     context.reset(recording);
-    context.record(data);
-    context.enterFunction();
-    const auto start = std::chrono::steady_clock::now();
+    context.record(SortContext::Operation::Initial);
+    context.record(SortContext::Operation::FunctionEnter);
     sort();
-    context.setElapsed(std::chrono::steady_clock::now() - start);
-    context.leaveFunction();
-    context.record(data, SortContext::Type::MarkSorted);
+    context.record(SortContext::Operation::FunctionLeave);
+    context.record(SortContext::Operation::Finished);
 }
 
 const std::vector<SortElement>& AlgorithmBase::getData() const { return data; }
