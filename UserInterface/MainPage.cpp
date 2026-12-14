@@ -35,7 +35,11 @@ MainPage::MainPage() {
     headerRow.addChild(&headerPadRight);
     headerRow.addChild(&modeButton);
 
-    // 可视化面板：灰色底、居中白字，横向留出边距。
+    // 可视化面板：水平彩色条形图，横向留出边距。
+    panel.setData({48, 12, 76, 33, 91, 25, 60, 8, 84, 57},
+                  {Color::Blue, Color::Aqua, Color::Green, Color::Yellow,
+                   Color::Red, Color::Purple, Color::Blue, Color::Gray,
+                   Color::Green, Color::Yellow});
     panelRow.addChild(&panelPadLeft);
     panelRow.addChild(&panel, 1);
     panelRow.addChild(&panelPadRight);
@@ -93,7 +97,6 @@ MainPage::MainPage() {
 
     refreshMode();
     refreshSpeed();
-    refreshStep();
     refreshCounters();
 }
 
@@ -109,12 +112,10 @@ void MainPage::cycleSpeed() {
 
 void MainPage::stepForward() {
     step = std::min(step + 1, maxStep);
-    refreshStep();
 }
 
 void MainPage::stepBackward() {
     step = std::max(step - 1, 0);
-    refreshStep();
 }
 
 void MainPage::refreshMode() {
@@ -136,10 +137,6 @@ void MainPage::refreshSpeed() {
                                           : Color::Green;
     const auto styles = buttonStyles(Color::Black, background);
     speedButton.setStyles(styles.first, styles.second);
-}
-
-void MainPage::refreshStep() {
-    panel.setText("STEP：" + formatCounter(step));
 }
 
 void MainPage::refreshCounters() {

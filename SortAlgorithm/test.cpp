@@ -16,11 +16,11 @@ int main() {
     trace.record(Operation::Compare, {0, 2});
     trace.record(Operation::Write, {1});
     trace.record(Operation::ClearPivot, {0});
-    if (trace.step(1).type != Operation::Compare ||
-        trace.step(1).comparisons != 1 ||
-        trace.step(1).markedIndices[0] != Mark::Compare ||
-        trace.step(2).markedIndices[0] != Mark::Pivot ||
-        trace.step(3).markedIndices[0] != Mark::None)
+    if (trace.atStep(1).type != Operation::Compare ||
+        trace.atStep(1).comparisons != 1 ||
+        trace.atStep(1).markedIndices[0] != Mark::Compare ||
+        trace.atStep(2).markedIndices[0] != Mark::Pivot ||
+        trace.atStep(3).markedIndices[0] != Mark::None)
         return 8;
     for (auto* algorithm : algorithms) {
         algorithm->setData({3, 2, 1});
@@ -31,18 +31,18 @@ int main() {
             stats.comparisons != 3 || stats.maxLoopDepth != 2 ||
             stats.functionCalls != 1 || stats.maxFunctionDepth != 1)
             return 1;
-        if (ctx.step(1).markedIndices !=
+        if (ctx.atStep(1).markedIndices !=
                 std::vector<Mark>{Mark::Compare, Mark::Compare, Mark::None} ||
-            ctx.step(0).snapshot != std::vector<SortElement>{3, 2, 1} ||
-            ctx.step(ctx.stepCount() - 1).markedIndices !=
+            ctx.atStep(0).snapshot != std::vector<SortElement>{3, 2, 1} ||
+            ctx.atStep(ctx.stepCount() - 1).markedIndices !=
                 std::vector<Mark>(3, Mark::Sorted))
             return 2;
         if (algorithm == &bubble) {
             if (stats.swaps != 3 ||
-                ctx.step(6).markedIndices[2] != Mark::Sorted)
+                ctx.atStep(6).markedIndices[2] != Mark::Sorted)
                 return 3;
         } else if (stats.writes != 5 ||
-                   ctx.step(2).markedIndices[1] != Mark::Write)
+                   ctx.atStep(2).markedIndices[1] != Mark::Write)
             return 4;
         algorithm->run(false);
         if (ctx.stepCount() || stats.swaps || stats.writes ||

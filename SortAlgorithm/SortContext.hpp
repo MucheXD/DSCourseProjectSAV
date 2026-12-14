@@ -56,7 +56,9 @@ public:
     void record(Operation type, std::size_t value);
 
     bool isRecording() const { return recording; }
-    const Step& step(std::size_t index) const { return sortHistory.at(index); }
+    const Step& atStep(std::size_t index) const {
+        return sortHistory.at(index);
+    }
     std::size_t stepCount() const { return sortHistory.size(); }
 
 private:
