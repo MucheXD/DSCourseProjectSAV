@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -42,7 +43,10 @@ public:
         if (values.empty()) return {0, 0};
         const auto [minIt, maxIt] = std::minmax_element(values.begin(),
                                                         values.end());
-        return {*maxIt - *minIt, static_cast<int>(values.size())};
+        const auto range = static_cast<long long>(*maxIt) - *minIt;
+        return {static_cast<int>(std::clamp<long long>(
+                    range, 1, std::numeric_limits<int>::max())),
+                static_cast<int>(values.size())};
     }
 
     AreaBuffer Render(Size size,
@@ -65,7 +69,7 @@ public:
                 static_cast<int>(std::to_string(value).size()));
         const int axisWidth = size.w > 0 ? 1 : 0;
         const int valueWidth =
-            std::min(desiredValueWidth, std::max(0, size.w - axisWidth));
+            std::min(desiredValueWidth, std::max(0, size.w - axisWidth - 1));
         const int barWidth = size.w - valueWidth - axisWidth;
 
         const int count = static_cast<int>(values.size());
@@ -109,7 +113,7 @@ public:
                                 static_cast<long long>(minValue)) /
                             static_cast<double>(range);
                 const int barLength = std::clamp(
-                    static_cast<int>(std::lround(ratio * barWidth)), 0,
+                    static_cast<int>(std::lround(ratio * barWidth)), 1,
                     barWidth);
                 if (barLength > 0) {
                     RenderBlock bar;

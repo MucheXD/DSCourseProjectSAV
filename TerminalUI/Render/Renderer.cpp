@@ -7,7 +7,7 @@
 
 namespace TerminalUI {
 
-int Renderer::run() {
+int Renderer::run(std::function<void()> tick) {
     if (!rootComponent || !updatePage()) return 1;
 
     Size lastTerminalSize = getTerminalSize();
@@ -17,7 +17,9 @@ int Renderer::run() {
         if (event) rootComponent->onEvent(*event);
 
         const Size terminalSize = getTerminalSize();
-        if ((!event && terminalSize == lastTerminalSize)) continue;
+        if (tick) tick();
+        if (!dirty.exchange(false) && !event && terminalSize == lastTerminalSize)
+            continue;
         if (!updatePage()) return 1;
         lastTerminalSize = terminalSize;
     }

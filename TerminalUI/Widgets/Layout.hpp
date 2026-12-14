@@ -35,6 +35,7 @@ public:
     }
     AreaBuffer Render(Size sz, bool focused = false) override {
         if (children.empty()) return AreaBuffer(sz);
+        if (focused) ensureFocus();
         const std::vector<int> alloted =
             calculateAllotedSizes(sz.extent(isHorizontal));
         AreaBuffer buffer;
@@ -66,6 +67,12 @@ public:
             focusing = static_cast<int>(children.size()) - 1;
     }
 
+    void clearChildren() {
+        children.clear();
+        preferredScales.clear();
+        focusing = -1;
+    }
+
     void addSpacer() { addChild(globalSpacer, INT32_MAX); }
 
     // 有任一子组件可聚焦时，本容器才可被父容器聚焦。
@@ -76,6 +83,7 @@ public:
     }
 
     bool onEvent(Event e) override {
+        ensureFocus();
         if (focusing >= 0 && static_cast<size_t>(focusing) < children.size() &&
             children[static_cast<size_t>(focusing)]->onEvent(e))
             return true;
@@ -95,21 +103,11 @@ private:
     std::vector<LogicComponent*> children;
     int focusing = -1;
 
-    // 目前认为父组件因为状态改变暂时选中不可聚焦子组件是可接受的行为
-    // // 把焦点收敛到某个可聚焦子组件，跳过不可聚焦的组件。
-    // void ensureFocus() {
-    //     if (focusing >= 0 && static_cast<size_t>(focusing) < children.size()
-    //     &&
-    //         children[static_cast<size_t>(focusing)]->isFocusable())
-    //         return;
-    //     focusing = -1;
-    //     for (size_t i = 0; i < children.size(); ++i) {
-    //         if (children[i]->isFocusable()) {
-    //             focusing = static_cast<int>(i);
-    //             return;
-    //         }
-    //     }
-    // }
+    void ensureFocus() {
+        if (focusing >= 0 && children[focusing]->isFocusable()) return;
+        focusing = -1;
+        moveFocus(1);
+    }
 
     // 沿 step 方向找下一个可聚焦子组件，越界则保持原状。
     bool moveFocus(int step) {

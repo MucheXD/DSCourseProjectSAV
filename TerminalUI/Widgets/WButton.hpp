@@ -26,7 +26,8 @@ public:
         AreaBuffer buffer(size);
         if (size.w <= 0 || size.h <= 0) return buffer;
 
-        const RenderStyle style = focused ? focusedStyle : normalStyle;
+        const RenderStyle style = disabled ? disabledStyle
+                                           : focused ? focusedStyle : normalStyle;
         label.setStyle(style);
 
         const int padding =
@@ -40,14 +41,17 @@ public:
     }
 
     bool onEvent(Event event) override {
-        if (event == Event::Ctrl::Enter) {
+        if (!disabled && event == Event::Ctrl::Enter) {
             if (onClick) onClick();
             return true;
         }
         return false;
     }
 
-    bool isFocusable() override { return true; }
+    bool isFocusable() override { return !disabled; }
+    void setDisabled(bool value) { disabled = value; }
+    bool isDisabled() const { return disabled; }
+    void setDisabledStyle(RenderStyle style) { disabledStyle = style; }
 
     void setText(std::string text) { label.setText(std::move(text)); }
     const std::string& getText() const { return label.getText(); }
@@ -68,6 +72,8 @@ public:
 private:
     static constexpr int horizontalPadding = 1;
 
+    bool disabled = false;
+    RenderStyle disabledStyle{RenderStyle::Color::Gray, RenderStyle::Color::Black};
     WLabel label;
     Callback onClick;
     RenderStyle normalStyle{RenderStyle::Color::Black,

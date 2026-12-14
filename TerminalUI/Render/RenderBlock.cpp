@@ -211,7 +211,7 @@ RenderBlockView RenderBlock::at(int offset) const {
 RenderBlockView RenderBlock::takeViewByChar(int offset, int width) const {
     if (offset < 0 || width < 0 || offset + width > getWidth())
         throw std::out_of_range("RenderBlock view interval out of range");
-    if (isSpace()) return {style, std::string_view{}, width, 0, true};
+    if (isSpace()) return {style, std::string_view{}, width, 0, true, offset};
     if (width == 0) return {style, std::string_view(text).substr(0, 0), 0, 0};
     auto first = at(offset);
     size_t begin = static_cast<size_t>(first.text.data() - text.data());

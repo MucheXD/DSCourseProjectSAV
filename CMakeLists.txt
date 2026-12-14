@@ -31,9 +31,12 @@ if(BUILD_TESTING)
     add_executable(sort_tests SortAlgorithm/test.cpp)
     target_link_libraries(sort_tests PRIVATE sortalgorithm)
     add_test(NAME sort_tests COMMAND sort_tests)
+    add_executable(render_tests TerminalUI/test.cpp)
+    target_link_libraries(render_tests PRIVATE terminalui)
+    add_test(NAME render_tests COMMAND render_tests)
 endif()
 
-add_executable(dscpsav UserInterface/MainPage.cpp)
+add_executable(dscpsav UserInterface/MainPage.cpp UserInterface/VisualMode.cpp)
 target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm)
 
 if(MSVC)

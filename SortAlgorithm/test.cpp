@@ -12,11 +12,11 @@ int main() {
     std::vector<SortElement> input{3, 2, 1};
     SortContext trace(input);
     trace.reset(true);
-    trace.record(Operation::Pivot, {0});
-    trace.record(Operation::Compare, {0, 2});
-    trace.record(Operation::Write, {1});
-    trace.record(Operation::ClearPivot, {0});
-    if (trace.atStep(1).type != Operation::Compare ||
+    trace.record(Type::Pivot, {0});
+    trace.record(Type::Compare, {0, 2});
+    trace.record(Type::Write, {1});
+    trace.record(Type::ClearPivot, {0});
+    if (trace.atStep(1).type != Type::Compare ||
         trace.atStep(1).comparisons != 1 ||
         trace.atStep(1).markedIndices[0] != Mark::Compare ||
         trace.atStep(2).markedIndices[0] != Mark::Pivot ||

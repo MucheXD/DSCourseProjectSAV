@@ -1,46 +1,14 @@
 #pragma once
-
-#include <string>
-
-#include "Widgets/Layout.hpp"
-#include "Widgets/WButton.hpp"
-#include "Widgets/WColoredBar.hpp"
-#include "Widgets/WLabel.hpp"
-#include "Widgets/WSpace.hpp"
+#include "PageBody.hpp"
 
 class MainPage {
 public:
     MainPage();
-
     TerminalUI::LogicComponent* getRoot() { return &root; }
+    bool tick() { return body.tick(); }
 
 private:
-    enum class Mode { Visualize, Compare };
-
-    static constexpr int speedMin = 1;
-    static constexpr int speedMax = 3;
-    static constexpr int maxStep = 999999;
-
-    void toggleMode();
-    void cycleSpeed();
-    void stepForward();
-    void stepBackward();
-
     void refreshMode();
-    void refreshSpeed();
-    void refreshCounters();
-
-    // 6 位定宽计数，三三分组：1234 -> "001 234"
-    static std::string formatCounter(int value);
-
-    // 状态
-    Mode mode = Mode::Visualize;
-    int speed = speedMin;
-    int step = 0;
-    int comparisons = 0;
-    int swaps = 0;
-
-    // 组件
     TerminalUI::Layout root{false};
 
     TerminalUI::Layout headerRow{true};
@@ -49,35 +17,5 @@ private:
     TerminalUI::WSpace headerPadRight{{2, 1}};
     TerminalUI::WButton modeButton{"可视化模式"};
 
-    TerminalUI::WSpace panelGapTop{{0, 1}};
-    TerminalUI::Layout panelRow{true};
-    TerminalUI::WSpace panelPadLeft{{2, 1}};
-    TerminalUI::WColoredBar panel;
-    TerminalUI::WSpace panelPadRight{{2, 1}};
-    TerminalUI::WSpace panelGapBottom{{0, 1}};
-
-    TerminalUI::WSpace statsGap{{0, 1}};
-    TerminalUI::Layout statsRow{true};
-    TerminalUI::WSpace statsPadLeft{{2, 1}};
-    TerminalUI::Layout compareGroup{true};
-    TerminalUI::WLabel compareLabel{"Comp： "};
-    TerminalUI::WLabel compareValue{"000 000"};
-    TerminalUI::WLabel compareUnit{" 次"};
-    TerminalUI::Layout swapGroup{true};
-    TerminalUI::WLabel swapLabel{"Swap： "};
-    TerminalUI::WLabel swapValue{"000 000"};
-    TerminalUI::WLabel swapUnit{" 次"};
-    TerminalUI::WSpace statsPadRight{{2, 1}};
-
-    TerminalUI::WSpace buttonGapTop{{0, 1}};
-    TerminalUI::Layout buttonRow{true};
-    TerminalUI::WSpace buttonPadLeft{{2, 1}};
-    TerminalUI::WButton speedButton{"1x Speed >"};
-    TerminalUI::WSpace buttonGap1{{2, 1}};
-    TerminalUI::WButton prevButton{"Prev"};
-    TerminalUI::WSpace buttonGap2{{2, 1}};
-    TerminalUI::WButton nextButton{"Next"};
-    TerminalUI::WSpace buttonPadRight{{2, 1}};
-
-    TerminalUI::WSpace bottomPad{{0, 1}};
+    PageBody body;
 };
