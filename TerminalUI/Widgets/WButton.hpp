@@ -26,8 +26,9 @@ public:
         AreaBuffer buffer(size);
         if (size.w <= 0 || size.h <= 0) return buffer;
 
-        const RenderStyle style = disabled ? disabledStyle
-                                           : focused ? focusedStyle : normalStyle;
+        const RenderStyle style = disabled  ? disabledStyle
+                                  : focused ? focusedStyle
+                                            : normalStyle;
         label.setStyle(style);
 
         const int padding =
@@ -51,7 +52,6 @@ public:
     bool isFocusable() override { return !disabled; }
     void setDisabled(bool value) { disabled = value; }
     bool isDisabled() const { return disabled; }
-    void setDisabledStyle(RenderStyle style) { disabledStyle = style; }
 
     void setText(std::string text) { label.setText(std::move(text)); }
     const std::string& getText() const { return label.getText(); }
@@ -62,24 +62,32 @@ public:
     WLabel::Alignment getAlignment() const { return label.getAlignment(); }
 
     // 未聚焦/聚焦底色可配置，默认保持原有黑白/反色绿。
-    void setStyles(RenderStyle normal, RenderStyle focused) {
+    void setStyles(RenderStyle normal, RenderStyle focused,
+                   RenderStyle disabled = {RenderStyle::Color::Gray,
+                                           RenderStyle::Color::Black}) {
         normalStyle = std::move(normal);
         focusedStyle = std::move(focused);
+        disabledStyle = std::move(disabled);
+    }
+    void setColorTheme(RenderStyle::Color background) {
+        setStyles({RenderStyle::Color::Black, background},
+                  {RenderStyle::Color::Black, background,
+                   RenderStyle::Flag::Bold | RenderStyle::Flag::Underline});
     }
     const RenderStyle& getNormalStyle() const { return normalStyle; }
     const RenderStyle& getFocusedStyle() const { return focusedStyle; }
 
 private:
     static constexpr int horizontalPadding = 1;
-
     bool disabled = false;
-    RenderStyle disabledStyle{RenderStyle::Color::Gray, RenderStyle::Color::Black};
     WLabel label;
     Callback onClick;
     RenderStyle normalStyle{RenderStyle::Color::Black,
                             RenderStyle::Color::White};
     RenderStyle focusedStyle{RenderStyle::Color::White,
                              RenderStyle::Color::Green};
+    RenderStyle disabledStyle{RenderStyle::Color::Gray,
+                              RenderStyle::Color::Black};
 };
 
 }  // namespace TerminalUI

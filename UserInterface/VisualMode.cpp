@@ -1,7 +1,6 @@
 #include "VisualMode.hpp"
 
 #include <random>
-#include "ButtonStyle.hpp"
 
 using TerminalUI::RenderStyle;
 using Color = TerminalUI::RenderStyle::Color;
@@ -42,11 +41,11 @@ VisualMode::VisualMode() : Layout(false) {
     statsRow.addChild(&swapGroup);
     statsRow.addChild(&statsPadRight);
 
-    styleButton(startButton, Color::Green);
-    styleButton(prevButton, Color::White);
-    styleButton(nextButton, Color::White);
-    styleButton(pauseButton, Color::White);
-    styleButton(endButton, Color::Red);
+    startButton.setColorTheme(Color::Green);
+    prevButton.setColorTheme(Color::White);
+    nextButton.setColorTheme(Color::White);
+    pauseButton.setColorTheme(Color::White);
+    endButton.setColorTheme(Color::Red);
     startButton.setOnClick([this] { start(); });
     speedButton.setOnClick([this] { animate(); });
     pauseButton.setOnClick([this] { pause(); });
@@ -68,7 +67,6 @@ VisualMode::VisualMode() : Layout(false) {
     addChild(&buttonGapTop);
     addChild(&buttonRow);
     addChild(&bottomPad);
-
 }
 
 void VisualMode::start() {
@@ -98,7 +96,7 @@ void VisualMode::setState(State next) {
     } else {
         if (state == State::Manual) {
             speedButton.setText("Animate");
-            styleButton(speedButton, Color::White);
+            speedButton.setColorTheme(Color::White);
         }
         buttonRow.addChild(&speedButton, 3);
         buttonRow.addChild(&buttonGap1);
@@ -123,8 +121,9 @@ void VisualMode::animate() {
         setState(State::Playing);
     }
     speedButton.setText(std::to_string(speed) + "x Speed >");
-    styleButton(speedButton, speed == 1 ? Color::Blue
-                             : speed == 2 ? Color::Purple : Color::Green);
+    speedButton.setColorTheme(speed == 1   ? Color::Blue
+                              : speed == 2 ? Color::Purple
+                                           : Color::Green);
     deadline = Clock::now() + std::chrono::milliseconds(500 / speed);
 }
 
@@ -143,13 +142,20 @@ bool VisualMode::tick() {
 static Color markColor(SortAlgorithm::SortContext::Mark mark) {
     using Mark = SortAlgorithm::SortContext::Mark;
     switch (mark) {
-        case Mark::None: return Color::Blue;
-        case Mark::Compare: return Color::Yellow;
-        case Mark::Swap: return Color::Red;
-        case Mark::Write: return Color::Aqua;
-        case Mark::Merge: return Color::White;
-        case Mark::Pivot: return Color::Purple;
-        case Mark::Sorted: return Color::Green;
+        case Mark::None:
+            return Color::Blue;
+        case Mark::Compare:
+            return Color::Yellow;
+        case Mark::Swap:
+            return Color::Red;
+        case Mark::Write:
+            return Color::Aqua;
+        case Mark::Merge:
+            return Color::White;
+        case Mark::Pivot:
+            return Color::Purple;
+        case Mark::Sorted:
+            return Color::Green;
     }
     throw std::logic_error("Unknown sort mark");
 }
@@ -160,8 +166,9 @@ void VisualMode::showStep() {
     std::vector<Color> colors;
     colors.reserve(frame.markedIndices.size());
     for (auto mark : frame.markedIndices) colors.push_back(markColor(mark));
-    panel.setData(std::vector<int>(frame.snapshot.begin(), frame.snapshot.end()),
-                  std::move(colors));
+    panel.setData(
+        std::vector<int>(frame.snapshot.begin(), frame.snapshot.end()),
+        std::move(colors));
     compareValue.setValue(frame.comparisons);
     swapValue.setValue(frame.swaps);
     const bool finished = step + 1 == context.stepCount();

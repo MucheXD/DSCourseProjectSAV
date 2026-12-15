@@ -1,11 +1,12 @@
 #include "MainPage.hpp"
+
 #include "Render/Renderer.hpp"
-#include "ButtonStyle.hpp"
 
 using Color = TerminalUI::RenderStyle::Color;
 
 MainPage::MainPage() {
-    title.setStyle({Color::Green, Color::Default, TerminalUI::RenderStyle::Flag::Bold});
+    title.setStyle(
+        {Color::Green, Color::Default, TerminalUI::RenderStyle::Flag::Bold});
     headerRow.addChild(&headerPadLeft);
     headerRow.addChild(&title, 1);
     headerRow.addChild(&headerPadRight);
@@ -23,7 +24,7 @@ MainPage::MainPage() {
 void MainPage::refreshMode() {
     const bool visualize = body.isVisual();
     modeButton.setText(visualize ? "可视化模式" : "比较模式");
-    styleButton(modeButton, visualize ? Color::Yellow : Color::Aqua);
+    modeButton.setColorTheme(visualize ? Color::Yellow : Color::Aqua);
 }
 
 int main() {
