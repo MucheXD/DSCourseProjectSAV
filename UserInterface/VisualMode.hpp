@@ -11,6 +11,8 @@
 #include <chrono>
 #include "Widgets/WCounter.hpp"
 #include "AlgImpls/ABubbleSort.hpp"
+#include "AlgImpls/AInsertionSort.hpp"
+#include "Widgets/WSelector.hpp"
 
 class VisualMode : public TerminalUI::Layout {
 public:
@@ -25,7 +27,11 @@ private:
     Clock::time_point deadline{};
     int speed = 1;
     std::size_t step = 0;
-    SortAlgorithm::ABubbleSort algorithm;
+    SortAlgorithm::ABubbleSort bubble;
+    SortAlgorithm::AInsertionSort insertion;
+    TerminalUI::WSelector algorithmSelector{{std::string(bubble.getName()),
+                                             std::string(insertion.getName())}};
+    SortAlgorithm::AlgorithmBase* algorithm = nullptr;
 
     void start();
     void animate();

@@ -74,8 +74,10 @@ void VisualMode::start() {
     std::uniform_int_distribution<int> value(1, 99);
     std::vector<SortAlgorithm::SortElement> input;
     for (int i = 0; i < 15; ++i) input.emplace_back(value(engine));
-    algorithm.setData(std::move(input));
-    algorithm.run(true);
+    SortAlgorithm::AlgorithmBase* algorithms[] = {&bubble, &insertion};
+    algorithm = algorithms[algorithmSelector.getIndex()];
+    algorithm->setData(std::move(input));
+    algorithm->run(true);
     step = 0;
     showStep();
     setState(State::Manual);
@@ -86,13 +88,14 @@ void VisualMode::setState(State next) {
     buttonRow.clearChildren();
     buttonRow.addChild(&buttonPadLeft);
     if (state == State::Idle) {
-        algorithm.setData({});
+        if (algorithm) algorithm->setData({});
+        algorithm = nullptr;
         panel.setData({}, {});
         compareValue.setValue(0);
         swapValue.setValue(0);
-        buttonRow.addChild(&buttonGap1, 1);
         buttonRow.addChild(&startButton, 1);
-        buttonRow.addChild(&buttonGap2, 1);
+        buttonRow.addChild(&buttonGap1);
+        buttonRow.addChild(&algorithmSelector, 1);
     } else {
         if (state == State::Manual) {
             speedButton.setText("Animate");
@@ -161,7 +164,7 @@ static Color markColor(SortAlgorithm::SortContext::Mark mark) {
 }
 
 void VisualMode::showStep() {
-    const auto& context = algorithm.getContext();
+    const auto& context = algorithm->getContext();
     const auto& frame = context.atStep(step);
     std::vector<Color> colors;
     colors.reserve(frame.markedIndices.size());
