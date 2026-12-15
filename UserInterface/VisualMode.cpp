@@ -28,9 +28,9 @@ VisualMode::VisualMode() : Layout(false) {
     const struct {
         Mark mark;
         const char* text;
-    } legend[] = {{Mark::None, "Normal"},   {Mark::Compare, "Compare"},
-                  {Mark::Swap, "Swap"},     {Mark::Write, "Write"},
-                  {Mark::Merge, "Merge"},   {Mark::Pivot, "Pivot"},
+    } legend[] = {{Mark::None, "Normal"},  {Mark::Compare, "Compare"},
+                  {Mark::Swap, "Swap"},    {Mark::Write, "Write"},
+                  {Mark::Merge, "Merge"},  {Mark::Pivot, "Pivot"},
                   {Mark::Sorted, "Sorted"}};
     legendRow.addChild(&legendPadLeft);
     for (std::size_t i = 0; i < std::size(legend); ++i) {
@@ -66,7 +66,6 @@ VisualMode::VisualMode() : Layout(false) {
     statsRow.addChild(&writeGroup);
     statsRow.addChild(&statsPadRight);
 
-    startButton.setColorTheme(Color::Green);
     prevButton.setColorTheme(Color::White);
     nextButton.setColorTheme(Color::White);
     pauseButton.setColorTheme(Color::White);

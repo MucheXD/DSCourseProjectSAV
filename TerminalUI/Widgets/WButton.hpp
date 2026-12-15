@@ -84,8 +84,9 @@ private:
     Callback onClick;
     RenderStyle normalStyle{RenderStyle::Color::Black,
                             RenderStyle::Color::White};
-    RenderStyle focusedStyle{RenderStyle::Color::White,
-                             RenderStyle::Color::Green};
+    RenderStyle focusedStyle{
+        RenderStyle::Color::Black, RenderStyle::Color::Green,
+        RenderStyle::Flag::Bold | RenderStyle::Flag::Underline};
     RenderStyle disabledStyle{RenderStyle::Color::Gray,
                               RenderStyle::Color::Black};
 };
