@@ -1,5 +1,10 @@
+#include <algorithm>
+
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/ASelectionSort.hpp"
+#include "AlgImpls/AQuickSort.hpp"
+#include "AlgImpls/AMergeSort.hpp"
 
 using namespace SortAlgorithm;
 
@@ -56,5 +61,36 @@ int main() {
         algorithm->run(false);
         if (algorithm->getData() != std::vector<SortElement>{-1, 0, 0})
             return 7;
+    }
+
+    ASelectionSort selection;
+    AQuickSort quick;
+    AMergeSort merge;
+    AlgorithmBase* added[] = {&selection, &quick, &merge};
+    const std::vector<SortElement> cases[] = {
+        {}, {1}, {1, 2, 3}, {4, 3, 2, 1}, {2, 2, 2}, {0, -3, 5, 0, 2, -3}};
+    for (auto* algorithm : added) {
+        for (const auto& values : cases) {
+            auto expected = values;
+            std::sort(expected.begin(), expected.end());
+            algorithm->setData(values);
+            algorithm->run(true);
+            const auto& ctx = algorithm->getContext();
+            if (algorithm->getData() != expected ||
+                ctx.atStep(0).snapshot != values ||
+                ctx.atStep(ctx.stepCount() - 1).snapshot != expected)
+                return 9;
+            if (values.size() > 1) {
+                const auto event = algorithm == &quick ? Type::Pivot :
+                                   algorithm == &merge ? Type::Merge : Type::MarkSorted;
+                bool found = false;
+                for (std::size_t i = 0; i < ctx.stepCount(); ++i)
+                    if (ctx.atStep(i).type == event) found = true;
+                if (!found) return 10;
+            }
+            algorithm->setData(values);
+            algorithm->run(false);
+            if (algorithm->getData() != expected || ctx.stepCount()) return 11;
+        }
     }
 }

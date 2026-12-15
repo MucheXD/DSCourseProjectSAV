@@ -23,6 +23,9 @@ add_library(sortalgorithm STATIC
     SortAlgorithm/SortContext.cpp
     SortAlgorithm/AlgImpls/ABubbleSort.cpp
     SortAlgorithm/AlgImpls/AInsertionSort.cpp
+    SortAlgorithm/AlgImpls/ASelectionSort.cpp
+    SortAlgorithm/AlgImpls/AQuickSort.cpp
+    SortAlgorithm/AlgImpls/AMergeSort.cpp
 )
 target_include_directories(sortalgorithm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/SortAlgorithm)
 

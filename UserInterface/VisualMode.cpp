@@ -1,5 +1,6 @@
 #include "VisualMode.hpp"
 
+#include <iterator>
 #include <random>
 
 using TerminalUI::RenderStyle;
@@ -7,6 +8,9 @@ using Color = TerminalUI::RenderStyle::Color;
 using Flag = TerminalUI::RenderStyle::Flag;
 
 namespace {
+
+using Mark = SortAlgorithm::SortContext::Mark;
+Color markColor(Mark mark);
 
 constexpr Flag noFlag = static_cast<Flag>(0);
 
@@ -21,11 +25,27 @@ VisualMode::VisualMode() : Layout(false) {
     panelRow.addChild(&panel, 1);
     panelRow.addChild(&panelPadRight);
 
-    // 统计行：左侧 Comp、右侧 Swap，中间由弹性空间撑开。
+    const struct {
+        Mark mark;
+        const char* text;
+    } legend[] = {{Mark::None, "Normal"},   {Mark::Compare, "Compare"},
+                  {Mark::Swap, "Swap"},     {Mark::Write, "Write"},
+                  {Mark::Merge, "Merge"},   {Mark::Pivot, "Pivot"},
+                  {Mark::Sorted, "Sorted"}};
+    legendRow.addChild(&legendPadLeft);
+    for (std::size_t i = 0; i < std::size(legend); ++i) {
+        legendLabels[i].setText(legend[i].text);
+        legendLabels[i].setStyle(textStyle(markColor(legend[i].mark), true));
+        legendRow.addChild(&legendLabels[i], 1);
+    }
+
+    // 统计行：Comp、Swap、Write 之间由弹性空间撑开。
     compareLabel.setStyle(textStyle(Color::White, true));
     compareUnit.setStyle(textStyle(Color::White));
     swapLabel.setStyle(textStyle(Color::White, true));
     swapUnit.setStyle(textStyle(Color::White));
+    writeLabel.setStyle(textStyle(Color::White, true));
+    writeUnit.setStyle(textStyle(Color::White));
 
     // 标签、数值、单位紧挨着，富余宽度由各子组件均摊（文本默认左对齐）。
     compareGroup.addChild(&compareLabel);
@@ -34,11 +54,16 @@ VisualMode::VisualMode() : Layout(false) {
     swapGroup.addChild(&swapLabel);
     swapGroup.addChild(&swapValue);
     swapGroup.addChild(&swapUnit);
+    writeGroup.addChild(&writeLabel);
+    writeGroup.addChild(&writeValue);
+    writeGroup.addChild(&writeUnit);
 
     statsRow.addChild(&statsPadLeft);
     statsRow.addChild(&compareGroup);
     statsRow.addSpacer();
     statsRow.addChild(&swapGroup);
+    statsRow.addSpacer();
+    statsRow.addChild(&writeGroup);
     statsRow.addChild(&statsPadRight);
 
     startButton.setColorTheme(Color::Green);
@@ -60,8 +85,7 @@ VisualMode::VisualMode() : Layout(false) {
     });
     setState(State::Idle);
     addChild(&panelGapTop);
-    addChild(&panelRow, 1);
-    addChild(&panelGapBottom);
+    addChild(&chartArea, 1);
     addChild(&statsGap);
     addChild(&statsRow);
     addChild(&buttonGapTop);
@@ -71,10 +95,9 @@ VisualMode::VisualMode() : Layout(false) {
 
 void VisualMode::start() {
     std::mt19937 engine(std::random_device{}());
-    std::uniform_int_distribution<int> value(1, 99);
+    std::uniform_int_distribution<int> value(1, 40);
     std::vector<SortAlgorithm::SortElement> input;
     for (int i = 0; i < 15; ++i) input.emplace_back(value(engine));
-    SortAlgorithm::AlgorithmBase* algorithms[] = {&bubble, &insertion};
     algorithm = algorithms[algorithmSelector.getIndex()];
     algorithm->setData(std::move(input));
     algorithm->run(true);
@@ -84,6 +107,14 @@ void VisualMode::start() {
 }
 
 void VisualMode::setState(State next) {
+    if ((state == State::Idle) != (next == State::Idle)) {
+        chartArea.clearChildren();
+        if (next != State::Idle) {
+            chartArea.addChild(&panelRow, 1);
+            chartArea.addChild(&panelGapBottom);
+            chartArea.addChild(&legendRow);
+        }
+    }
     state = next;
     buttonRow.clearChildren();
     buttonRow.addChild(&buttonPadLeft);
@@ -93,6 +124,7 @@ void VisualMode::setState(State next) {
         panel.setData({}, {});
         compareValue.setValue(0);
         swapValue.setValue(0);
+        writeValue.setValue(0);
         buttonRow.addChild(&startButton, 1);
         buttonRow.addChild(&buttonGap1);
         buttonRow.addChild(&algorithmSelector, 1);
@@ -127,7 +159,7 @@ void VisualMode::animate() {
     speedButton.setColorTheme(speed == 1   ? Color::Blue
                               : speed == 2 ? Color::Purple
                                            : Color::Green);
-    deadline = Clock::now() + std::chrono::milliseconds(500 / speed);
+    deadline = Clock::now() + std::chrono::milliseconds(300 / speed);
 }
 
 void VisualMode::pause() {
@@ -142,8 +174,9 @@ bool VisualMode::tick() {
     return true;
 }
 
-static Color markColor(SortAlgorithm::SortContext::Mark mark) {
-    using Mark = SortAlgorithm::SortContext::Mark;
+namespace {
+
+Color markColor(Mark mark) {
     switch (mark) {
         case Mark::None:
             return Color::Blue;
@@ -163,6 +196,8 @@ static Color markColor(SortAlgorithm::SortContext::Mark mark) {
     throw std::logic_error("Unknown sort mark");
 }
 
+}  // namespace
+
 void VisualMode::showStep() {
     const auto& context = algorithm->getContext();
     const auto& frame = context.atStep(step);
@@ -174,6 +209,7 @@ void VisualMode::showStep() {
         std::move(colors));
     compareValue.setValue(frame.comparisons);
     swapValue.setValue(frame.swaps);
+    writeValue.setValue(frame.writes);
     const bool finished = step + 1 == context.stepCount();
     prevButton.setDisabled(step == 0);
     nextButton.setDisabled(finished);

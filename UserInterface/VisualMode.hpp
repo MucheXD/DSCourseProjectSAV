@@ -1,18 +1,21 @@
 #pragma once
 
+#include <chrono>
 #include <string>
+#include <vector>
 
+#include "AlgImpls/ABubbleSort.hpp"
+#include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/AMergeSort.hpp"
+#include "AlgImpls/AQuickSort.hpp"
+#include "AlgImpls/ASelectionSort.hpp"
 #include "Widgets/Layout.hpp"
 #include "Widgets/WButton.hpp"
 #include "Widgets/WColoredBar.hpp"
-#include "Widgets/WLabel.hpp"
-#include "Widgets/WSpace.hpp"
-
-#include <chrono>
 #include "Widgets/WCounter.hpp"
-#include "AlgImpls/ABubbleSort.hpp"
-#include "AlgImpls/AInsertionSort.hpp"
+#include "Widgets/WLabel.hpp"
 #include "Widgets/WSelector.hpp"
+#include "Widgets/WSpace.hpp"
 
 class VisualMode : public TerminalUI::Layout {
 public:
@@ -29,8 +32,16 @@ private:
     std::size_t step = 0;
     SortAlgorithm::ABubbleSort bubble;
     SortAlgorithm::AInsertionSort insertion;
-    TerminalUI::WSelector algorithmSelector{{std::string(bubble.getName()),
-                                             std::string(insertion.getName())}};
+    SortAlgorithm::ASelectionSort selection;
+    SortAlgorithm::AQuickSort quick;
+    SortAlgorithm::AMergeSort merge;
+    SortAlgorithm::AlgorithmBase* const algorithms[5] = {
+        &bubble, &insertion, &selection, &quick, &merge};
+    TerminalUI::WSelector algorithmSelector{[this] {
+        std::vector<std::string> names;
+        for (auto* item : algorithms) names.emplace_back(item->getName());
+        return names;
+    }()};
     SortAlgorithm::AlgorithmBase* algorithm = nullptr;
 
     void start();
@@ -43,11 +54,15 @@ private:
     TerminalUI::WButton endButton{"End"};
     TerminalUI::WSpace buttonGap3{{2, 1}};
     TerminalUI::WSpace panelGapTop{{0, 1}};
+    TerminalUI::Layout chartArea{false};
     TerminalUI::Layout panelRow{true};
     TerminalUI::WSpace panelPadLeft{{2, 1}};
     TerminalUI::WColoredBar panel;
     TerminalUI::WSpace panelPadRight{{2, 1}};
     TerminalUI::WSpace panelGapBottom{{0, 1}};
+    TerminalUI::Layout legendRow{true};
+    TerminalUI::WSpace legendPadLeft{{2, 1}};
+    TerminalUI::WLabel legendLabels[7];
 
     TerminalUI::WSpace statsGap{{0, 1}};
     TerminalUI::Layout statsRow{true};
@@ -60,6 +75,10 @@ private:
     TerminalUI::WLabel swapLabel{"Swap： "};
     TerminalUI::WCounter swapValue;
     TerminalUI::WLabel swapUnit{" 次"};
+    TerminalUI::Layout writeGroup{true};
+    TerminalUI::WLabel writeLabel{"Write： "};
+    TerminalUI::WCounter writeValue;
+    TerminalUI::WLabel writeUnit{" 次"};
     TerminalUI::WSpace statsPadRight{{2, 1}};
 
     TerminalUI::WSpace buttonGapTop{{0, 1}};
