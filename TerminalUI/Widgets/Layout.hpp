@@ -74,6 +74,10 @@ public:
     }
 
     void addSpacer() { addChild(globalSpacer, INT32_MAX); }
+    void addSpacer(Size size) {
+        auto* spacer = new WSpace(size);
+        addChild(spacer, 0);
+    }
 
     // 有任一子组件可聚焦时，本容器才可被父容器聚焦。
     bool isFocusable() override {

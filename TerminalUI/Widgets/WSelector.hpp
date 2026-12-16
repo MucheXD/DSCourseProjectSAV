@@ -10,12 +10,12 @@ namespace TerminalUI {
 
 class WSelector : public WidgetBase {
 public:
-    explicit WSelector(std::vector<std::string> options)
-        : options(std::move(options)) {
+    explicit WSelector(std::vector<std::string> options, std::size_t initial = 0)
+        : options(std::move(options)), index(initial) {
         if (this->options.empty())
             throw std::invalid_argument(
                 "WSelector requires at least one option");
-        label.setText(this->options.front());
+        label.setText(this->options.at(index));
     }
 
     bool isFocusable() override { return true; }

@@ -29,18 +29,23 @@ add_library(sortalgorithm STATIC
 )
 target_include_directories(sortalgorithm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/SortAlgorithm)
 
+find_package(Threads REQUIRED)
 include(CTest)
 if(BUILD_TESTING)
     add_executable(sort_tests SortAlgorithm/test.cpp)
-    target_link_libraries(sort_tests PRIVATE sortalgorithm)
+    target_link_libraries(sort_tests PRIVATE sortalgorithm Threads::Threads)
     add_test(NAME sort_tests COMMAND sort_tests)
     add_executable(render_tests TerminalUI/test.cpp)
     target_link_libraries(render_tests PRIVATE terminalui)
     add_test(NAME render_tests COMMAND render_tests)
+    add_executable(rank_tests UserInterface/RankTest.cpp UserInterface/RankMode.cpp)
+    target_link_libraries(rank_tests PRIVATE terminalui sortalgorithm Threads::Threads)
+    add_test(NAME rank_tests COMMAND rank_tests)
 endif()
 
-add_executable(dscpsav UserInterface/MainPage.cpp UserInterface/VisualMode.cpp)
-target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm)
+add_executable(dscpsav UserInterface/MainPage.cpp UserInterface/VisualMode.cpp
+    UserInterface/RankMode.cpp)
+target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm Threads::Threads)
 
 if(MSVC)
     target_compile_options(terminalui PRIVATE /W4)

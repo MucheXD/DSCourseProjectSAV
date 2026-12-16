@@ -6,10 +6,11 @@ class PageBody : public TerminalUI::Layout {
 public:
     PageBody() { addChild(&visual, 1); }
     bool isVisual() const { return showingVisual; }
-    bool tick() { return showingVisual && visual.tick(); }
+    bool tick() { return showingVisual ? visual.tick() : rank.tick(); }
 
     void toggle() {
         if (showingVisual) visual.pause();
+        else rank.stop();
         showingVisual = !showingVisual;
         clearChildren();
         if (showingVisual)

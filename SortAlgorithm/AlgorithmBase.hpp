@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stop_token>
 #include <string_view>
 #include <vector>
 
@@ -13,7 +14,8 @@ public:
 
     void setData(std::vector<SortElement> input);
 
-    void run(bool recording = false);
+    // 低开销协作取消接口：token 被请求停止时尽快中断并返回 false。
+    bool run(bool recording = false, std::stop_token token = {});
 
     const std::vector<SortElement>& getData() const;
     const SortContext& getContext() const;
@@ -23,6 +25,10 @@ public:
 protected:
     std::vector<SortElement> data;
     SortContext context{data};
+    std::stop_token cancelToken;
+
+    // 各算法在循环边界调用；被取消时返回 true。
+    bool canceled() const { return cancelToken.stop_requested(); }
 
     virtual void sort() = 0;
 };

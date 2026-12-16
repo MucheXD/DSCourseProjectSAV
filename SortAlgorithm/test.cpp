@@ -1,4 +1,8 @@
 #include <algorithm>
+#include <chrono>
+#include <future>
+#include <stop_token>
+#include <thread>
 
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
@@ -91,6 +95,42 @@ int main() {
             algorithm->setData(values);
             algorithm->run(false);
             if (algorithm->getData() != expected || ctx.stepCount()) return 11;
+        }
+    }
+
+    // 协作取消：提前取消时五算法均应返回 false，且尚未改动数据。
+    {
+        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick, &merge};
+        const std::vector<SortElement> input{5, 4, 3, 2, 1};
+        for (auto* algorithm : all) {
+            std::stop_source src;
+            src.request_stop();
+            algorithm->setData(input);
+            if (algorithm->run(true, src.get_token())) return 12;
+            if (algorithm->getData() != input) return 13;
+        }
+    }
+
+    // 运行中取消：应能及时中断并返回 false，而不是阻塞到排序完成。
+    {
+        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick, &merge};
+        const std::size_t n = 100000;
+        std::vector<SortElement> big;
+        big.reserve(n);
+        for (std::size_t i = 0; i < n; ++i)
+            big.emplace_back(static_cast<int>(n - i));
+        for (auto* algorithm : all) {
+            algorithm->setData(big);
+            std::stop_source src;
+            auto fut = std::async(std::launch::async, [&] {
+                return algorithm->run(false, src.get_token());
+            });
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            src.request_stop();
+            if (fut.wait_for(std::chrono::seconds(5)) !=
+                std::future_status::ready)
+                return 14;
+            if (fut.get()) return 15;
         }
     }
 }

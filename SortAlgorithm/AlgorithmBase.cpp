@@ -8,13 +8,16 @@ void AlgorithmBase::setData(std::vector<SortElement> input) {
     context.reset(false);
 }
 
-void AlgorithmBase::run(bool recording) {
+bool AlgorithmBase::run(bool recording, std::stop_token token) {
+    cancelToken = token;
     context.reset(recording);
     context.record(SortContext::Operation::Initial);
     context.record(SortContext::Operation::FunctionEnter);
     sort();
     context.record(SortContext::Operation::FunctionLeave);
+    if (cancelToken.stop_requested()) return false;
     context.record(SortContext::Operation::Finished);
+    return true;
 }
 
 const std::vector<SortElement>& AlgorithmBase::getData() const { return data; }

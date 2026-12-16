@@ -5,11 +5,13 @@
 
 namespace SortAlgorithm {
 void AQuickSort::sort() {
-    if (data.size() > 1) partitionSort(0, data.size());
+    if (canceled() || data.size() <= 1) return;
+    partitionSort(0, data.size());
 }
 
 void AQuickSort::partitionSort(std::size_t first, std::size_t last) {
     using Op = SortContext::Operation;
+    if (canceled()) return;
     context.record(Op::FunctionEnter);
     auto exchange = [this](std::size_t a, std::size_t b) {
         if (a == b) return;
@@ -18,6 +20,7 @@ void AQuickSort::partitionSort(std::size_t first, std::size_t last) {
     };
     // 只递归较短分区，较长分区留在当前栈帧处理。
     while (last - first > 1) {
+        if (canceled()) break;
         context.record(Op::Loop, 1);
         const auto pivot = last - 1;
         exchange(first + (last - first) / 2, pivot);
@@ -25,6 +28,7 @@ void AQuickSort::partitionSort(std::size_t first, std::size_t last) {
         auto lower = first, upper = pivot;
         // [lower, i) 等于枢轴，[i, upper) 尚未分类。
         for (auto i = first; i < upper;) {
+            if (canceled()) break;
             context.record(Op::Loop, 2);
             context.record(Op::Compare, {i, pivot});
             const auto order = static_cast<int>(data[i]) <=> static_cast<int>(data[pivot]);
@@ -39,6 +43,7 @@ void AQuickSort::partitionSort(std::size_t first, std::size_t last) {
         context.record(Op::ClearPivot, {pivot});
         exchange(upper, pivot);
         for (auto i = lower; i <= upper; ++i) {
+            if (canceled()) break;
             context.record(Op::Loop, 2);
             context.record(Op::MarkSorted, {i});
         }
