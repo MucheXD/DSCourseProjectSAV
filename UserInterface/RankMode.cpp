@@ -8,6 +8,9 @@
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
 #include "AlgImpls/AMergeSort.hpp"
+#include "AlgImpls/AShellSort.hpp"
+#include "AlgImpls/AHeapSort.hpp"
+#include "AlgImpls/ARadixSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
 #include "AlgImpls/ASelectionSort.hpp"
 
@@ -69,11 +72,17 @@ void RankMode::benchmark(std::stop_token token, int size) {
     AInsertionSort insertion;
     ASelectionSort selection;
     ABubbleSort bubble;
+    AShellSort shell;
+    AHeapSort heap;
+    ARadixSort radix;
     const std::pair<AlgorithmBase*, bool> algorithms[] = {{&quick, false},
                                                           {&merge, true},
                                                           {&insertion, true},
                                                           {&selection, false},
-                                                          {&bubble, true}};
+                                                          {&bubble, true},
+                                                          {&shell, false},
+                                                          {&heap, false},
+                                                          {&radix, true}};
     static_assert(std::size(algorithms) == algorithmCount);
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> randomValue(1, size);

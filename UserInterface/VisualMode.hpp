@@ -5,10 +5,13 @@
 #include <vector>
 
 #include "AlgImpls/ABubbleSort.hpp"
+#include "AlgImpls/AHeapSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
 #include "AlgImpls/AMergeSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
+#include "AlgImpls/ARadixSort.hpp"
 #include "AlgImpls/ASelectionSort.hpp"
+#include "AlgImpls/AShellSort.hpp"
 #include "Widgets/Layout.hpp"
 #include "Widgets/WButton.hpp"
 #include "Widgets/WColoredBar.hpp"
@@ -35,8 +38,11 @@ private:
     SortAlgorithm::ASelectionSort selection;
     SortAlgorithm::AQuickSort quick;
     SortAlgorithm::AMergeSort merge;
-    SortAlgorithm::AlgorithmBase* const algorithms[5] = {
-        &bubble, &insertion, &selection, &quick, &merge};
+    SortAlgorithm::AShellSort shell;
+    SortAlgorithm::AHeapSort heap;
+    SortAlgorithm::ARadixSort radix;
+    SortAlgorithm::AlgorithmBase* const algorithms[8] = {
+        &bubble, &insertion, &selection, &quick, &merge, &shell, &heap, &radix};
     TerminalUI::WSelector algorithmSelector{[this] {
         std::vector<std::string> names;
         for (auto* item : algorithms) names.emplace_back(item->getName());

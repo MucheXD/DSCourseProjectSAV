@@ -27,7 +27,7 @@ private:
         LDepth,
         Columns
     };
-    static constexpr std::size_t algorithmCount = 5;
+    static constexpr std::size_t algorithmCount = 8;
     using Stats = SortAlgorithm::SortContext::Statistics;
     struct Row {
         std::string name;
