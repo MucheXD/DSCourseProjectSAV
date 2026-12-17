@@ -21,5 +21,11 @@ bool AlgorithmBase::run(bool recording, std::stop_token token) {
 }
 
 const std::vector<SortElement>& AlgorithmBase::getData() const { return data; }
+std::vector<SortElement> AlgorithmBase::takeData() {
+    std::vector<SortElement> result;
+    result.swap(data);
+    return result;
+}
+
 const SortContext& AlgorithmBase::getContext() const { return context; }
 }  // namespace SortAlgorithm

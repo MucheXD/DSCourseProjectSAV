@@ -20,6 +20,10 @@ target_include_directories(terminalui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Termina
 
 add_library(sortalgorithm STATIC
     SortAlgorithm/AlgorithmBase.cpp
+    SortAlgorithm/SortRouter.cpp
+    SortAlgorithm/AlgImpls/ANaturalMergeSort.cpp
+    SortAlgorithm/AlgImpls/ATWQuickSort.cpp
+    SortAlgorithm/AlgImpls/AIntroSort.cpp
     SortAlgorithm/SortContext.cpp
     SortAlgorithm/AlgImpls/ABubbleSort.cpp
     SortAlgorithm/AlgImpls/AInsertionSort.cpp

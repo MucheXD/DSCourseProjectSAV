@@ -55,6 +55,13 @@ public:
                 std::initializer_list<std::size_t> indices = {});
     void record(Operation type, std::size_t value);
 
+    // 汇入子算法统计和中间帧，调用方负责记录整体的起止帧。
+    // 子算法函数深度相对于当前活动函数层级计算。
+    void add(const SortContext& child);
+
+    // 辅助数组的帧下标不对应主数组，只合并统计。
+    void addStatistics(const SortContext& child);
+
     bool isRecording() const { return recording; }
     const Step& atStep(std::size_t index) const {
         return sortHistory.at(index);

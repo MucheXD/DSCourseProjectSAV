@@ -13,6 +13,43 @@ void SortContext::reset(bool enableRecording) {
     persistentMarks.assign(recording ? data.size() : 0, Mark::None);
 }
 
+void SortContext::add(const SortContext& child) {
+    if (&child == this)
+        throw std::invalid_argument("Cannot sum context into itself");
+    if (recording != child.recording)
+        throw std::invalid_argument("Recording modes must match");
+    const auto base = stats;
+    if (recording) {
+        for (const auto& original : child.sortHistory) {
+            if (original.type == Operation::Initial ||
+                original.type == Operation::Finished)
+                continue;
+            auto step = original;
+            step.comparisons += base.comparisons;
+            step.swaps += base.swaps;
+            step.writes += base.writes;
+            sortHistory.push_back(std::move(step));
+        }
+    }
+    addStatistics(child);
+}
+
+void SortContext::addStatistics(const SortContext& child) {
+    if (&child == this)
+        throw std::invalid_argument("Cannot sum context into itself");
+    stats.comparisons += child.stats.comparisons;
+    stats.swaps += child.stats.swaps;
+    stats.writes += child.stats.writes;
+    stats.functionCalls += child.stats.functionCalls;
+    stats.loopIterations += child.stats.loopIterations;
+    stats.maxFunctionDepth =
+        std::max(stats.maxFunctionDepth,
+                 currentFunctionDepth + child.stats.maxFunctionDepth);
+    stats.maxLoopDepth = std::max(stats.maxLoopDepth, child.stats.maxLoopDepth);
+    stats.auxiliaryBytes =
+        std::max(stats.auxiliaryBytes, child.stats.auxiliaryBytes);
+}
+
 void SortContext::record(Operation type, std::size_t value) {
     if (type == Operation::Loop) {
         ++stats.loopIterations;

@@ -18,6 +18,8 @@ public:
     bool run(bool recording = false, std::stop_token token = {});
 
     const std::vector<SortElement>& getData() const;
+    // 移交数据所有权，调用后实例的数据为空。
+    std::vector<SortElement> takeData();
     const SortContext& getContext() const;
 
     virtual std::string_view getName() const = 0;

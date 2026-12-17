@@ -1,0 +1,191 @@
+#include "SortRouter.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <compare>
+#include <cstdint>
+#include <memory>
+#include <utility>
+
+#include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/AIntroSort.hpp"
+#include "AlgImpls/ANaturalMergeSort.hpp"
+#include "AlgImpls/ATWQuickSort.hpp"
+
+namespace SortAlgorithm {
+using Op = SortContext::Operation;
+
+namespace {
+// 用半载的连续槽换取较短的线性探测；N 次更新不再二分，只对 K 个键排序一次。
+struct EqTable {
+    using Entry = SortRouter::Entry;
+    std::vector<Entry> slots;
+    std::vector<SortElement> keys;
+
+    explicit EqTable(std::size_t limit) : slots(std::bit_ceil(2 * limit)) {
+        keys.reserve(limit);
+    }
+
+    Entry& find(int value, SortContext& context,
+                std::initializer_list<std::size_t> indices) {
+        // 混合高低位，避免等间距整数在掩码取址后集中到同一槽。
+        auto h = static_cast<std::uint32_t>(value);
+        h = (h ^ (h >> 16)) * 0x7feb352du;
+        h = (h ^ (h >> 15)) * 0x846ca68bu;
+        h ^= h >> 16;
+        const auto mask = slots.size() - 1;
+        auto pos = h & mask;
+        while (slots[pos].count) {
+            context.record(Op::Loop, 2);
+            context.record(Op::Compare, indices);
+            if (slots[pos].value == value) break;
+            pos = (pos + 1) & mask;
+        }
+        return slots[pos];
+    }
+
+    bool add(int value, std::size_t limit, SortContext& context, std::size_t i) {
+        auto& entry = find(value, context, {i});
+        if (!entry.count) {
+            if (keys.size() == limit) return false;
+            keys.emplace_back(value);
+            entry.value = value;
+        }
+        ++entry.count;
+        return true;
+    }
+};
+}  // namespace
+
+void SortRouter::scan() {
+    auto& f = features;
+    f.n = data.size();
+    f.eqLimit = std::max<std::size_t>(16, f.n / 100);
+    if (!f.n) return;
+    EqTable table(std::min(f.n, f.eqLimit));
+    const auto bytes = table.slots.capacity() * sizeof(Entry) +
+                       table.keys.capacity() * sizeof(SortElement);
+    context.record(Op::AuxiliaryBytes, bytes);
+    f.ascendingRuns = f.descendingRuns = f.equalRuns = 1;
+    std::size_t up = 0, down = 0;
+    SortElement previous{0};
+    for (std::size_t i = 0; i < f.n; ++i) {
+        if (canceled()) return;
+        context.record(Op::Loop, 1);
+        const auto value = data[i];
+        if (f.eqEnabled) f.eqEnabled = table.add(value, f.eqLimit, context, i);
+        if (i) {
+            context.record(Op::Compare, {i - 1, i});
+            const auto order = int(value) <=> int(previous);
+            if (order < 0) {
+                ++f.ascendingRuns;
+                up = i;
+            } else if (order > 0) {
+                ++f.descendingRuns;
+                down = i;
+            }
+            if (order != 0) ++f.equalRuns;
+        }
+        previous = value;
+        const auto start = std::min(up, down);
+        const auto length = i + 1 - start;
+        if (length > f.longest || (length == f.longest && up == start)) {
+            f.longest = length;
+            f.longestStart = start;
+            f.longestDescending = down < up;
+        }
+    }
+    if (!f.eqEnabled) return;
+
+    // 单调输入的去重键已有序；其余只排序键，按序回查频数。
+    if (f.longest == f.n) {
+        if (f.longestDescending) std::reverse(table.keys.begin(), table.keys.end());
+    } else {
+        AIntroSort intro;
+        intro.setData(std::move(table.keys));
+        const bool done = intro.run(false, cancelToken);
+        context.addStatistics(intro.getContext());
+        context.record(Op::AuxiliaryBytes,
+                       bytes + intro.getContext().statistics().auxiliaryBytes);
+        if (!done) return;
+        table.keys = intro.takeData();
+    }
+    f.eq.reserve(table.keys.size());
+    context.record(Op::AuxiliaryBytes, bytes + f.eq.capacity() * sizeof(Entry));
+    for (auto key : table.keys) {
+        if (canceled()) return;
+        context.record(Op::Loop, 1);
+        f.eq.push_back(table.find(key, context, {}));
+    }
+}
+
+SortRouter::Route SortRouter::choose() const {
+    const auto& f = features;
+    if (f.longest == f.n) return Route::Ready;
+    if (f.eqEnabled) return Route::Eq;
+    const auto budget = 2 * (std::bit_width(f.n) - 1);
+    if (f.n - f.longest < static_cast<std::size_t>(budget))
+        return Route::Insertion;
+    // 对整数段数，runs < N/3 等价于 runs <= (N-1)/3。
+    const auto limit = (f.n - 1) / 3;
+    if (f.equalRuns <= limit) return Route::ThreeWayQuick;
+    if (f.ascendingRuns <= limit) return Route::Natural;
+    if (f.descendingRuns <= limit) return Route::ReverseNatural;
+    return Route::Intro;
+}
+
+void SortRouter::sort() {
+    features = {};
+    decision = Route::Pending;
+    scan();
+    if (canceled()) return;
+    decision = choose();
+    const auto& f = features;
+    if ((decision == Route::Ready || decision == Route::Insertion) &&
+        f.longestDescending)
+        for (auto left = f.longestStart, right = left + f.longest;
+             left < right && left < --right && !canceled(); ++left) {
+            context.record(Op::Loop, 1);
+            std::swap(data[left], data[right]);
+            context.record(Op::Swap, {left, right});
+        }
+    if (canceled()) return;
+    std::unique_ptr<AlgorithmBase> algorithm;
+    switch (decision) {
+        case Route::Eq: {
+            std::size_t i = 0;
+            for (auto [value, count] : f.eq) {
+                for (std::size_t j = 0; j < count; ++j) {
+                    if (canceled()) return;
+                    context.record(Op::Loop, 2);
+                    data[i] = value;
+                    context.record(Op::Write, {i});
+                    ++i;
+                }
+            }
+            return;
+        }
+        case Route::Insertion:
+            algorithm = std::make_unique<AInsertionSort>();
+            break;
+        case Route::ThreeWayQuick:
+            algorithm = std::make_unique<ATWQuickSort>();
+            break;
+        case Route::Natural:
+            algorithm = std::make_unique<ANaturalMergeSort>();
+            break;
+        case Route::ReverseNatural:
+            algorithm = std::make_unique<ANaturalMergeSort>(true);
+            break;
+        case Route::Intro:
+            algorithm = std::make_unique<AIntroSort>();
+            break;
+        default:
+            return;
+    }
+    algorithm->setData(takeData());
+    algorithm->run(context.isRecording(), cancelToken);
+    context.add(algorithm->getContext());
+    data = algorithm->takeData();
+}
+}  // namespace SortAlgorithm

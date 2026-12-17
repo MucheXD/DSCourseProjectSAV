@@ -7,13 +7,17 @@
 #include <thread>
 
 #include "AlgImpls/ABubbleSort.hpp"
-#include "AlgImpls/AInsertionSort.hpp"
-#include "AlgImpls/ASelectionSort.hpp"
-#include "AlgImpls/AQuickSort.hpp"
-#include "AlgImpls/AMergeSort.hpp"
-#include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/AHeapSort.hpp"
+#include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/AIntroSort.hpp"
+#include "AlgImpls/AMergeSort.hpp"
+#include "AlgImpls/ANaturalMergeSort.hpp"
+#include "AlgImpls/AQuickSort.hpp"
 #include "AlgImpls/ARadixSort.hpp"
+#include "AlgImpls/ASelectionSort.hpp"
+#include "AlgImpls/AShellSort.hpp"
+#include "AlgImpls/ATWQuickSort.hpp"
+#include "SortRouter.hpp"
 
 using namespace SortAlgorithm;
 
@@ -90,8 +94,9 @@ int main() {
                 ctx.atStep(ctx.stepCount() - 1).snapshot != expected)
                 return 9;
             if (values.size() > 1) {
-                const auto event = algorithm == &quick ? Type::Pivot :
-                                   algorithm == &merge ? Type::Merge : Type::MarkSorted;
+                const auto event = algorithm == &quick   ? Type::Pivot
+                                   : algorithm == &merge ? Type::Merge
+                                                         : Type::MarkSorted;
                 bool found = false;
                 for (std::size_t i = 0; i < ctx.stepCount(); ++i)
                     if (ctx.atStep(i).type == event) found = true;
@@ -106,16 +111,27 @@ int main() {
     AShellSort shell;
     AHeapSort heap;
     ARadixSort radix;
-    AlgorithmBase* newAlgorithms[] = {&shell, &heap, &radix};
+    ANaturalMergeSort natural, reverseNatural(true);
+    ATWQuickSort threeWay;
+    AIntroSort intro;
+    SortRouter router;
+    AlgorithmBase* newAlgorithms[] = {&shell,   &heap,           &radix,
+                                      &natural, &reverseNatural, &threeWay,
+                                      &intro,   &router};
     std::vector<std::vector<SortElement>> newCases = {
-        {}, {0}, {1, 2, 3}, {4, 3, 2, 1}, {2, 2, 2},
+        {},
+        {0},
+        {1, 2, 3},
+        {4, 3, 2, 1},
+        {2, 2, 2},
         {0, -3, 5, 0, 2, -3},
-        {std::numeric_limits<int>::min(), std::numeric_limits<int>::max(),
-         -1, 0, 1, std::numeric_limits<int>::min()}};
+        {std::numeric_limits<int>::min(), std::numeric_limits<int>::max(), -1,
+         0, 1, std::numeric_limits<int>::min()}};
     std::mt19937 generator(42);
     std::uniform_int_distribution<int> distribution(-10000, 10000);
     std::vector<SortElement> randomValues;
-    for (int i = 0; i < 200; ++i) randomValues.emplace_back(distribution(generator));
+    for (int i = 0; i < 200; ++i)
+        randomValues.emplace_back(distribution(generator));
     newCases.push_back(randomValues);
     for (auto* algorithm : newAlgorithms) {
         for (const auto& values : newCases) {
@@ -123,11 +139,14 @@ int main() {
             std::sort(expected.begin(), expected.end());
             for (bool recording : {false, true}) {
                 algorithm->setData(values);
-                if (!algorithm->run(recording) || algorithm->getData() != expected)
+                if (!algorithm->run(recording) ||
+                    algorithm->getData() != expected)
                     return 16;
                 const auto& context = algorithm->getContext();
-                if (recording && (context.atStep(0).snapshot != values ||
-                    context.atStep(context.stepCount() - 1).snapshot != expected))
+                if (recording &&
+                    (context.atStep(0).snapshot != values ||
+                     context.atStep(context.stepCount() - 1).snapshot !=
+                         expected))
                     return 17;
                 if (!recording && context.stepCount()) return 18;
             }
@@ -136,12 +155,93 @@ int main() {
         source.request_stop();
         algorithm->setData({3, 2, 1});
         if (algorithm->run(true, source.get_token()) ||
-            algorithm->getData() != std::vector<SortElement>{3, 2, 1}) return 19;
+            algorithm->getData() != std::vector<SortElement>{3, 2, 1})
+            return 19;
+    }
+
+    // 重复键命中、相邻比较、输出回查各一次。
+    for (bool recording : {false, true}) {
+        router.setData({7, 7});
+        if (!router.run(recording) ||
+            router.getContext().statistics().comparisons != 3)
+            return 70;
+    }
+
+    using Route = SortRouter::Route;
+    auto check = [&](std::vector<SortElement> values, Route route) {
+        router.setData(values);
+        std::sort(values.begin(), values.end());
+        return router.run() && router.getDecision() == route &&
+               router.getData() == values;
+    };
+    if (!check({4, 3, 3, 1}, Route::Ready) ||
+        !router.getFeatures().longestDescending)
+        return 20;
+    if (!check({2, -1, -1, 3}, Route::Eq)) return 21;
+    const auto& f = router.getFeatures();
+    if (f.ascendingRuns != 2 || f.descendingRuns != 2 || f.equalRuns != 3 ||
+        f.eq.size() != 3 || f.eq.front().value != -1 || f.eq.front().count != 2)
+        return 22;
+    std::vector<SortElement> atLimit;
+    for (int i = 0; i < 3200; ++i) atLimit.emplace_back(((i * 13) % 32 - 16) * 256);
+    if (!check(atLimit, Route::Eq) || f.eq.size() != 32 ||
+        router.getContext().statistics().maxFunctionDepth < 2)
+        return 71;
+    for (const auto& entry : f.eq)
+        if (entry.count != 100) return 72;
+    std::vector<SortElement> blocks, repeats, alternating, almost{0};
+    for (int i = 0; i < 40; ++i) {
+        blocks.emplace_back((i + 20) % 40);
+        alternating.emplace_back(i % 2 ? 100 - i : i);
+        almost.emplace_back(40 - i);
+        for (int j = 0; j < 4; ++j) repeats.emplace_back(blocks.back());
+    }
+    if (!check(blocks, Route::Natural) || f.eqEnabled) return 23;
+    std::reverse(blocks.begin(), blocks.end());
+    if (!check(blocks, Route::ReverseNatural) ||
+        !check(repeats, Route::ThreeWayQuick) ||
+        !check(alternating, Route::Intro) || !check(almost, Route::Insertion))
+        return 24;
+
+    // 路由记录与具体算法记录独立，然后汇总为连续的操作历史。
+    {
+        AInsertionSort child;
+        auto normalized = almost;
+        std::reverse(normalized.begin() + 1, normalized.end());
+        child.setData(normalized);
+        if (!child.run(true)) return 25;
+        router.setData(almost);
+        if (!router.run(true)) return 26;
+        const auto& total = router.getContext();
+        const auto& part = child.getContext();
+        if (total.stepCount() < part.stepCount() ||
+            total.statistics().comparisons < part.statistics().comparisons ||
+            total.statistics().writes != part.statistics().writes ||
+            total.atStep(0).snapshot != almost ||
+            total.atStep(total.stepCount() - 1).snapshot != router.getData())
+            return 27;
+        for (std::size_t i = 1; i < total.stepCount(); ++i) {
+            const auto& previous = total.atStep(i - 1);
+            const auto& current = total.atStep(i);
+            if (current.comparisons < previous.comparisons ||
+                current.swaps < previous.swaps ||
+                current.writes < previous.writes)
+                return 28;
+        }
+    }
+    {
+        AIntroSort instance;
+        instance.setData({3, 1, 2});
+        auto moved = instance.takeData();
+        if (moved != std::vector<SortElement>{3, 1, 2} ||
+            !instance.getData().empty())
+            return 29;
     }
 
     // 协作取消：提前取消时五算法均应返回 false，且尚未改动数据。
     {
-        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick, &merge};
+        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick,
+                                &merge};
         const std::vector<SortElement> input{5, 4, 3, 2, 1};
         for (auto* algorithm : all) {
             std::stop_source src;
@@ -154,7 +254,8 @@ int main() {
 
     // 运行中取消：应能及时中断并返回 false，而不是阻塞到排序完成。
     {
-        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick, &merge};
+        AlgorithmBase* all[] = {&bubble, &insertion, &selection, &quick,
+                                &merge};
         const std::size_t n = 100000;
         std::vector<SortElement> big;
         big.reserve(n);
