@@ -7,12 +7,16 @@
 
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/AIntroSort.hpp"
 #include "AlgImpls/AMergeSort.hpp"
+#include "AlgImpls/ANaturalMergeSort.hpp"
 #include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/AHeapSort.hpp"
 #include "AlgImpls/ARadixSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
 #include "AlgImpls/ASelectionSort.hpp"
+#include "AlgImpls/ATWQuickSort.hpp"
+#include "SortRouter.hpp"
 
 using Color = TerminalUI::RenderStyle::Color;
 
@@ -75,6 +79,10 @@ void RankMode::benchmark(std::stop_token token, int size) {
     AShellSort shell;
     AHeapSort heap;
     ARadixSort radix;
+    ANaturalMergeSort naturalMerge;
+    ATWQuickSort threeWayQuick;
+    AIntroSort intro;
+    SortRouter adaptive;
     const std::pair<AlgorithmBase*, bool> algorithms[] = {{&quick, false},
                                                           {&merge, true},
                                                           {&insertion, true},
@@ -82,7 +90,11 @@ void RankMode::benchmark(std::stop_token token, int size) {
                                                           {&bubble, true},
                                                           {&shell, false},
                                                           {&heap, false},
-                                                          {&radix, true}};
+                                                          {&radix, true},
+                                                          {&naturalMerge, true},
+                                                          {&threeWayQuick, false},
+                                                          {&intro, false},
+                                                          {&adaptive, false}};
     static_assert(std::size(algorithms) == algorithmCount);
     std::mt19937 rng(std::random_device{}());
     std::uniform_int_distribution<int> randomValue(1, size);

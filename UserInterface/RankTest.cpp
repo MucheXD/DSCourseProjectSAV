@@ -8,7 +8,7 @@ int main() {
     auto arrow = [&](Event::Arrow key) {
         return page.onEvent({Event::Type::Arrow, static_cast<char>(key)});
     };
-    auto screen = [&] { return page.Render({140, 12}, true).Render(); };
+    auto screen = [&] { return page.Render({220, 20}, true).Render(); };
     auto has = [&](const char* word) {
         return screen().find(word) != std::string::npos;
     };
@@ -31,5 +31,18 @@ int main() {
     arrow(Event::Arrow::Up);
     page.onEvent(enter);
     if (has("Quick Sort")) return 7;
+    const auto completionDeadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (has("Stop")) {
+        page.tick();
+        if (std::chrono::steady_clock::now() > completionDeadline) return 8;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    for (const char* name : {"Quick Sort", "Merge Sort", "Insertion Sort",
+                             "Selection Sort", "Bubble Sort", "Shell Sort",
+                             "Heap Sort", "Radix Sort", "Natural Merge Sort",
+                             "Three-Way Quick Sort", "Intro Sort", "Adaptive Sort"}) {
+        if (!has(name)) return 9;
+    }
     page.stop();
 }
