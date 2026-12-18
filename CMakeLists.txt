@@ -26,6 +26,7 @@ add_library(sortalgorithm STATIC
     SortAlgorithm/AlgImpls/AIntroSort.cpp
     SortAlgorithm/SortContext.cpp
     SortAlgorithm/AlgImpls/ABubbleSort.cpp
+    SortAlgorithm/AlgImpls/AReadyRunSort.cpp
     SortAlgorithm/AlgImpls/AInsertionSort.cpp
     SortAlgorithm/AlgImpls/ASelectionSort.cpp
     SortAlgorithm/AlgImpls/AQuickSort.cpp

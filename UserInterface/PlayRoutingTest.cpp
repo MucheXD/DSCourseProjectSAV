@@ -4,8 +4,31 @@
 #include <thread>
 #include <iostream>
 #include <regex>
+#include <fstream>
+
+namespace {
+struct SampleFixture {
+    std::filesystem::path original = std::filesystem::current_path();
+    std::filesystem::path directory = std::filesystem::temp_directory_path() /
+        ("dscpsav-routing-" + std::to_string(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+
+    SampleFixture() {
+        std::filesystem::create_directories(directory / "data");
+        std::ofstream(directory / "data/ascending.txt") << "1 2 3 4 5 6 7 8 9 10\n";
+        std::filesystem::current_path(directory);
+    }
+    ~SampleFixture() {
+        std::filesystem::current_path(original);
+        std::filesystem::remove(directory / "data/ascending.txt");
+        std::filesystem::remove(directory / "data");
+        std::filesystem::remove(directory);
+    }
+};
+}
 
 int main() {
+    SampleFixture fixture;
     SortAlgorithm::SortRouter router;
     router.setData({3, 1, 2});
     if (!router.analyze() || static_cast<int>(router.getData()[0]) != 3 ||
@@ -20,6 +43,8 @@ int main() {
     if (screen.find("ascending.txt") == std::string::npos ||
         screen.find("Load") == std::string::npos ||
         screen.find("Adaptive Sort") == std::string::npos ||
+        screen.find("Merge Sort") == std::string::npos ||
+        screen.find("Intro Sort", screen.find("Intro Sort") + 1) == std::string::npos ||
         screen.find("Already monotonic") == std::string::npos ||
         screen.find("Otherwise") == std::string::npos ||
         screen.find("Scan(ms)") == std::string::npos)
@@ -31,7 +56,9 @@ int main() {
     if (!page.onEvent(enter)) return 2;
     screen = render();
     if (screen.find("n=10") == std::string::npos ||
-        screen.find("repetitions=10000") == std::string::npos ||
+        screen.find("repetitions=10000 ") == std::string::npos ||
+        screen.find("Almost monotonic") >= screen.find("Few distinct values") ||
+        screen.find("Ready-run Special Sort") == std::string::npos ||
         screen.find("Start") == std::string::npos)
         { std::cerr << "Loaded controls mismatch\n" << screen; return 3; }
     if (!page.onEvent(enter)) { std::cerr << "Start event failed\n" << render(); return 4; }

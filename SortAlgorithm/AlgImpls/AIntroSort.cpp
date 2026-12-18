@@ -1,6 +1,7 @@
 #include "AIntroSort.hpp"
 
 #include <bit>
+#include <compare>
 #include <utility>
 
 namespace SortAlgorithm {
@@ -31,12 +32,13 @@ void AIntroSort::quick(std::size_t first, std::size_t last, int depth) {
             if (canceled()) return;
             context.record(Op::Loop, 2);
             context.record(Op::Compare, {i, pivot});
-            if (data[i] < data[pivot]) {
+            const auto order = static_cast<int>(data[i]) <=> static_cast<int>(data[pivot]);
+            if (order < 0) {
                 exchange(low++, i++);
+            } else if (order > 0) {
+                exchange(i, --high);
             } else {
-                context.record(Op::Compare, {i, pivot});
-                if (data[i] > data[pivot]) exchange(i, --high);
-                else ++i;
+                ++i;
             }
         }
         context.record(Op::ClearPivot, {pivot});

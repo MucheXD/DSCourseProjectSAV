@@ -8,8 +8,8 @@ public:
     enum class Route {
         Pending,
         Ready,
-        Eq,
         Insertion,
+        Eq,
         ThreeWayQuick,
         Natural,
         ReverseNatural,
@@ -37,6 +37,7 @@ public:
 private:
     Features features;
     Route decision = Route::Pending;
+    std::vector<std::size_t> ascendingRunEnds, descendingRunEnds;
     void scan();
     Route choose() const;
     void sort() override;

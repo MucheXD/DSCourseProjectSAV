@@ -7,7 +7,7 @@
 #include <memory>
 #include <utility>
 
-#include "AlgImpls/AInsertionSort.hpp"
+#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/AIntroSort.hpp"
 #include "AlgImpls/ANaturalMergeSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
@@ -58,14 +58,20 @@ struct EqTable {
 }  // namespace
 
 void SortRouter::scan() {
+    ascendingRunEnds.clear();
+    descendingRunEnds.clear();
     auto& f = features;
     f.n = data.size();
     f.eqLimit = std::max<std::size_t>(16, f.n / 100);
+    const auto retainedRunBytes =
+        (ascendingRunEnds.capacity() + descendingRunEnds.capacity()) *
+        sizeof(std::size_t);
+    context.record(Op::AuxiliaryBytes, retainedRunBytes);
     if (!f.n) return;
     EqTable table(std::min(f.n, f.eqLimit));
-    const auto bytes = table.slots.capacity() * sizeof(Entry) +
+    auto bytes = table.slots.capacity() * sizeof(Entry) +
                        table.keys.capacity() * sizeof(SortElement);
-    context.record(Op::AuxiliaryBytes, bytes);
+    context.record(Op::AuxiliaryBytes, bytes + retainedRunBytes);
     f.ascendingRuns = f.descendingRuns = f.equalRuns = 1;
     std::size_t up = 0, down = 0;
     SortElement previous{0};
@@ -78,9 +84,11 @@ void SortRouter::scan() {
             context.record(Op::Compare, {i - 1, i});
             const auto order = int(value) <=> int(previous);
             if (order < 0) {
+                ascendingRunEnds.push_back(i);
                 ++f.ascendingRuns;
                 up = i;
             } else if (order > 0) {
+                descendingRunEnds.push_back(i);
                 ++f.descendingRuns;
                 down = i;
             }
@@ -95,6 +103,11 @@ void SortRouter::scan() {
             f.longestDescending = down < up;
         }
     }
+    ascendingRunEnds.push_back(f.n);
+    descendingRunEnds.push_back(f.n);
+    bytes += (ascendingRunEnds.capacity() + descendingRunEnds.capacity()) *
+             sizeof(std::size_t);
+    context.record(Op::AuxiliaryBytes, bytes);
     if (!f.eqEnabled) return;
 
     // 单调输入的去重键已有序；其余只排序键，按序回查频数。
@@ -122,10 +135,10 @@ void SortRouter::scan() {
 SortRouter::Route SortRouter::choose() const {
     const auto& f = features;
     if (f.longest == f.n) return Route::Ready;
-    if (f.eqEnabled) return Route::Eq;
     const auto budget = 2 * (std::bit_width(f.n) - 1);
     if (f.n - f.longest < static_cast<std::size_t>(budget))
         return Route::Insertion;
+    if (f.eqEnabled) return Route::Eq;
     // 对整数段数，runs < N/3 等价于 runs <= (N-1)/3。
     const auto limit = (f.n - 1) / 3;
     if (f.equalRuns <= limit) return Route::ThreeWayQuick;
@@ -179,17 +192,28 @@ void SortRouter::sort() {
             return;
         }
         case Route::Insertion:
-            algorithm = std::make_unique<AInsertionSort>();
-            break;
+            AReadyRunSort::sort(data, f.longestStart,
+                                f.longestStart + f.longest, context, cancelToken);
+            return;
         case Route::ThreeWayQuick:
             algorithm = std::make_unique<ATWQuickSort>();
             break;
         case Route::Natural:
-            algorithm = std::make_unique<ANaturalMergeSort>();
-            break;
-        case Route::ReverseNatural:
-            algorithm = std::make_unique<ANaturalMergeSort>(true);
-            break;
+        case Route::ReverseNatural: {
+            const bool descending = decision == Route::ReverseNatural;
+            ANaturalMergeSort natural(descending);
+            natural.setData(takeData());
+            const auto retainedBytes =
+                (descending ? ascendingRunEnds : descendingRunEnds).capacity() *
+                sizeof(std::size_t);
+            natural.run(std::move(descending ? descendingRunEnds : ascendingRunEnds),
+                        context.isRecording(), cancelToken);
+            context.add(natural.getContext());
+            context.record(Op::AuxiliaryBytes,
+                           retainedBytes + natural.getContext().statistics().auxiliaryBytes);
+            data = natural.takeData();
+            return;
+        }
         case Route::Intro:
             algorithm = std::make_unique<AIntroSort>();
             break;

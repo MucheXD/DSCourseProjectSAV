@@ -4,8 +4,10 @@
 #include <limits>
 #include <random>
 #include <stop_token>
+#include <stdexcept>
 #include <thread>
 
+#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AHeapSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
@@ -159,6 +161,81 @@ int main() {
             return 19;
     }
 
+    // 四个段只识别一次；显式端点完全省去段内扫描。
+    for (bool recording : {false, true}) {
+        const std::vector<SortElement> values{6, 7, 4, 5, 2, 3, 0, 1};
+        natural.setData(values);
+        if (!natural.run(recording) ||
+            natural.getContext().statistics().comparisons != 15 ||
+            natural.getContext().statistics().writes != 16)
+            return 73;
+        natural.setData(values);
+        if (!natural.run(std::vector<std::size_t>{2, 4, 6, 8}, recording) ||
+            natural.getContext().statistics().comparisons != 8 ||
+            !std::is_sorted(natural.getData().begin(), natural.getData().end()))
+            return 74;
+        // 显式端点仅供一次运行使用，包括提前取消的运行。
+        if (!natural.run(recording) ||
+            natural.getContext().statistics().comparisons != 7)
+            return 75;
+        std::stop_source source;
+        source.request_stop();
+        natural.setData(values);
+        if (natural.run(std::vector<std::size_t>{2, 4, 6, 8}, recording,
+                        source.get_token()))
+            return 76;
+        AlgorithmBase& base = natural;
+        base.setData({2, 0, 1});
+        if (!base.run(recording) ||
+            base.getData() != std::vector<SortElement>{0, 1, 2})
+            return 77;
+    }
+    for (const auto& ends : std::vector<std::vector<std::size_t>>{
+             {0, 3}, {2, 2, 3}, {4}, {2}}) {
+        natural.setData({2, 0, 1});
+        try {
+            natural.run(ends);
+            return 78;
+        } catch (const std::invalid_argument&) {
+        }
+    }
+    for (bool descending : {false, true}) {
+        ANaturalMergeSort child(descending);
+        const std::vector<SortElement> values = descending
+            ? std::vector<SortElement>{1, 0, 3, 2, 3}
+            : std::vector<SortElement>{2, 3, 0, 1, 0};
+        auto expected = values;
+        std::sort(expected.begin(), expected.end());
+        child.setData(values);
+        if (!child.run(std::vector<std::size_t>{2, 4, 5}, true) ||
+            child.getData() != expected)
+            return 81;
+    }
+    // 路由子算法必须直接使用扫描端点，而非重新识别输入。
+    for (bool descending : {false, true}) {
+        std::vector<SortElement> values;
+        std::vector<std::size_t> ends;
+        for (int block = 15; block >= 0; --block) {
+            for (int j = 0; j < 8; ++j) values.emplace_back(block * 8 + j);
+            ends.push_back(values.size());
+        }
+        if (descending) std::reverse(values.begin(), values.end());
+        for (bool recording : {false, true}) {
+            router.setData(values);
+            if (!router.analyze()) return 79;
+            const auto scanComparisons = router.getContext().statistics().comparisons;
+            ANaturalMergeSort child(descending);
+            child.setData(values);
+            if (!child.run(ends, recording) || !router.run(recording) ||
+                router.getDecision() != (descending ? SortRouter::Route::ReverseNatural
+                                                    : SortRouter::Route::Natural) ||
+                router.getData() != child.getData() ||
+                router.getContext().statistics().comparisons !=
+                    scanComparisons + child.getContext().statistics().comparisons)
+                return 80;
+        }
+    }
+
     // 重复键命中、相邻比较、输出回查各一次。
     for (bool recording : {false, true}) {
         router.setData({7, 7});
@@ -177,7 +254,10 @@ int main() {
     if (!check({4, 3, 3, 1}, Route::Ready) ||
         !router.getFeatures().longestDescending)
         return 20;
-    if (!check({2, -1, -1, 3}, Route::Eq)) return 21;
+    if (!check({4, 1, 2, 3, 3, 5, 0}, Route::Insertion) ||
+        router.getFeatures().longestStart != 1 ||
+        !check({0, 5, 4, 3, 2, 1, 6}, Route::Insertion) ||
+        !check({2, -1, -1, 3}, Route::Insertion)) return 21;
     const auto& f = router.getFeatures();
     if (f.ascendingRuns != 2 || f.descendingRuns != 2 || f.equalRuns != 3 ||
         f.eq.size() != 3 || f.eq.front().value != -1 || f.eq.front().count != 2)
@@ -196,27 +276,31 @@ int main() {
         almost.emplace_back(40 - i);
         for (int j = 0; j < 4; ++j) repeats.emplace_back(blocks.back());
     }
+    {
+        std::vector<SortElement> values{0, 2, 2, 3, 8, 1, 7};
+        SortContext trace(values);
+        trace.reset(false);
+        if (!AReadyRunSort::sort(values, 2, 5, trace) ||
+            values != std::vector<SortElement>{0, 1, 2, 2, 3, 7, 8})
+            return 73;
+    }
     if (!check(blocks, Route::Natural) || f.eqEnabled) return 23;
     std::reverse(blocks.begin(), blocks.end());
     if (!check(blocks, Route::ReverseNatural) ||
         !check(repeats, Route::ThreeWayQuick) ||
-        !check(alternating, Route::Intro) || !check(almost, Route::Insertion))
+        !check(alternating, Route::Intro) ||
+        !check(almost, Route::Insertion))
         return 24;
 
     // 路由记录与具体算法记录独立，然后汇总为连续的操作历史。
     {
-        AInsertionSort child;
         auto normalized = almost;
         std::reverse(normalized.begin() + 1, normalized.end());
-        child.setData(normalized);
-        if (!child.run(true)) return 25;
         router.setData(almost);
         if (!router.run(true)) return 26;
         const auto& total = router.getContext();
-        const auto& part = child.getContext();
-        if (total.stepCount() < part.stepCount() ||
-            total.statistics().comparisons < part.statistics().comparisons ||
-            total.statistics().writes != part.statistics().writes ||
+        if (total.stepCount() == 0 ||
+            total.statistics().writes == 0 ||
             total.atStep(0).snapshot != almost ||
             total.atStep(total.stepCount() - 1).snapshot != router.getData())
             return 27;

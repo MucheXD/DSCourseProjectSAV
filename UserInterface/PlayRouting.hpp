@@ -24,7 +24,7 @@ public:
 
 private:
     enum Column { Name, Time, Comp, Swap, RAM, Loop, Columns };
-    static constexpr std::size_t algorithmCount = 4;
+    static constexpr std::size_t algorithmCount = 5;
     using Stats = SortAlgorithm::SortContext::Statistics;
     struct Row {
         std::array<double, Columns> values{};
@@ -60,8 +60,8 @@ private:
     std::array<TerminalUI::WList, 8> featureLists;
     std::array<RuleRow, 7> ruleRows{{
         {"Already monotonic (longest = n)", "Ready / reverse"},
+        {"Almost monotonic (n-longest < 2*floor(log2(n)))", "Ready-run Special Sort"},
         {"Few distinct values (<= max(16, n/100))", "Counting output"},
-        {"Almost monotonic (n-longest < 2*floor(log2(n)))", "Insertion Sort"},
         {"Few equal runs (< n/3)", "Three-way Quick"},
         {"Few ascending runs (< n/3)", "Natural Merge"},
         {"Few descending runs (< n/3)", "Reverse Natural Merge"},
