@@ -134,6 +134,19 @@ SortRouter::Route SortRouter::choose() const {
     return Route::Intro;
 }
 
+bool SortRouter::analyze(std::stop_token token) {
+    cancelToken = token;
+    context.reset(false);
+    context.record(Op::Initial);
+    features = {};
+    decision = Route::Pending;
+    scan();
+    if (canceled()) return false;
+    decision = choose();
+    context.record(Op::Finished);
+    return true;
+}
+
 void SortRouter::sort() {
     features = {};
     decision = Route::Pending;

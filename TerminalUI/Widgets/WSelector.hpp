@@ -18,10 +18,19 @@ public:
         label.setText(this->options.at(index));
     }
 
-    bool isFocusable() override { return true; }
+    bool isFocusable() override { return enabled; }
     std::size_t getIndex() const { return index; }
+    void setDisabled(bool value) { enabled = !value; }
+    void setOptions(std::vector<std::string> values) {
+        if (values.empty()) throw std::invalid_argument("WSelector requires at least one option");
+        options = std::move(values);
+        index = 0;
+        selected = false;
+        label.setText(options.front());
+    }
 
     bool onEvent(Event event) override {
+        if (!enabled) return false;
         if (event == Event::Ctrl::Enter) {
             selected = !selected;
             return true;
@@ -51,7 +60,9 @@ public:
         using Flag = RenderStyle::Flag;
         AreaBuffer buffer(size);
         if (size.w <= 0 || size.h <= 0) return buffer;
-        RenderStyle style(Color::Black, selected ? Color::Green : Color::White);
+        RenderStyle style(enabled ? Color::Black : Color::Gray,
+                          enabled ? (selected ? Color::Green : Color::White)
+                                  : Color::Black);
         if (focused) style.flags = Flag::Bold | Flag::Underline;
         buffer.fill({0, 0}, size, RenderBlock(" ", style));
         int margin = 0;
@@ -73,6 +84,7 @@ private:
     std::vector<std::string> options;
     std::size_t index = 0;
     bool selected = false;
+    bool enabled = true;
     WLabel label{"", {}, WLabel::Alignment::Center};
 };
 

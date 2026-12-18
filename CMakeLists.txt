@@ -48,10 +48,14 @@ if(BUILD_TESTING)
     add_executable(rank_tests UserInterface/RankTest.cpp UserInterface/RankMode.cpp)
     target_link_libraries(rank_tests PRIVATE terminalui sortalgorithm Threads::Threads)
     add_test(NAME rank_tests COMMAND rank_tests)
+    add_executable(routing_tests UserInterface/PlayRoutingTest.cpp UserInterface/PlayRouting.cpp)
+    target_link_libraries(routing_tests PRIVATE terminalui sortalgorithm Threads::Threads)
+    add_test(NAME routing_tests COMMAND routing_tests)
+    set_tests_properties(routing_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
 add_executable(dscpsav UserInterface/MainPage.cpp UserInterface/VisualMode.cpp
-    UserInterface/RankMode.cpp)
+    UserInterface/RankMode.cpp UserInterface/PlayRouting.cpp)
 target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm Threads::Threads)
 
 if(MSVC)

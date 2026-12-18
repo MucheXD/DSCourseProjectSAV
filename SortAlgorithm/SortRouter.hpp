@@ -32,6 +32,7 @@ public:
     // 最近一次 run 的输入特征和决策，排序后仍可读取。
     const Features& getFeatures() const { return features; }
     Route getDecision() const { return decision; }
+    bool analyze(std::stop_token token = {});
 
 private:
     Features features;

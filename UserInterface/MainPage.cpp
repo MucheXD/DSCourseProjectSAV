@@ -15,16 +15,31 @@ MainPage::MainPage() {
     root.addChild(&headerRow);
     root.addChild(&body, 1);
     modeButton.setOnClick([this] {
-        body.toggle();
+        if (pageMode == 0) {
+            pageMode = 1;
+            body.toggle();
+        } else if (pageMode == 1) {
+            body.stop();
+            pageMode = 2;
+        } else {
+            routing.stop();
+            pageMode = 0;
+            if (!body.isVisual()) body.toggle();
+        }
+        root.clearChildren();
+        root.addChild(&headerRow);
+        root.addChild(pageMode == 2 ? static_cast<TerminalUI::LogicComponent*>(&routing)
+                                    : static_cast<TerminalUI::LogicComponent*>(&body), 1);
         refreshMode();
     });
     refreshMode();
 }
 
 void MainPage::refreshMode() {
-    const bool visualize = body.isVisual();
-    modeButton.setText(visualize ? "可视化模式" : "比较模式");
-    modeButton.setColorTheme(visualize ? Color::Yellow : Color::Aqua);
+    constexpr const char* labels[] = {"可视化模式", "比较模式", "路由演示"};
+    constexpr Color colors[] = {Color::Yellow, Color::Aqua, Color::Green};
+    modeButton.setText(labels[pageMode]);
+    modeButton.setColorTheme(colors[pageMode]);
 }
 
 int main() {

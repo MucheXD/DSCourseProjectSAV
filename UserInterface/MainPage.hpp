@@ -1,11 +1,12 @@
 #pragma once
 #include "PageBody.hpp"
+#include "PlayRouting.hpp"
 
 class MainPage {
 public:
     MainPage();
     TerminalUI::LogicComponent* getRoot() { return &root; }
-    bool tick() { return body.tick(); }
+    bool tick() { return pageMode == 2 ? routing.tick() : body.tick(); }
 
 private:
     void refreshMode();
@@ -18,4 +19,6 @@ private:
     TerminalUI::WButton modeButton{"可视化模式"};
 
     PageBody body;
+    PlayRouting routing;
+    int pageMode = 0;
 };
