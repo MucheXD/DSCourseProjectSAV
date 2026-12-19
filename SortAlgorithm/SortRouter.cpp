@@ -139,11 +139,13 @@ SortRouter::Route SortRouter::choose() const {
     if (f.n - f.longest < static_cast<std::size_t>(budget))
         return Route::Insertion;
     if (f.eqEnabled) return Route::Eq;
-    // 对整数段数，runs < N/5 等价于 runs <= (N-1)/5。
-    const auto limit = (f.n - 1) / 5;
-    if (f.equalRuns <= limit) return Route::ThreeWayQuick;
-    if (f.ascendingRuns <= limit) return Route::Natural;
-    if (f.descendingRuns <= limit) return Route::ReverseNatural;
+    // r² < n without multiplication overflow or floating-point rounding.
+    const auto few = [n = f.n](std::size_t r) {
+        return n != 0 && (r == 0 || r <= (n - 1) / r);
+    };
+    if (few(f.equalRuns)) return Route::ThreeWayQuick;
+    if (few(f.ascendingRuns)) return Route::Natural;
+    if (few(f.descendingRuns)) return Route::ReverseNatural;
     return Route::Intro;
 }
 

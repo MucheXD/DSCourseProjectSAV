@@ -223,7 +223,7 @@ int main() {
     for (bool descending : {false, true}) {
         std::vector<SortElement> values;
         std::vector<std::size_t> ends;
-        for (int block = 15; block >= 0; --block) {
+        for (int block = 6; block >= 0; --block) {
             for (int j = 0; j < 8; ++j) values.emplace_back(block * 8 + j);
             ends.push_back(values.size());
         }
@@ -282,7 +282,7 @@ int main() {
         blocks.emplace_back((i + 20) % 40);
         alternating.emplace_back(i % 2 ? 100 - i : i);
         almost.emplace_back(40 - i);
-        for (int j = 0; j < 6; ++j) repeats.emplace_back(blocks.back());
+        for (int j = 0; j < 40; ++j) repeats.emplace_back(blocks.back());
     }
     {
         std::vector<SortElement> values{0, 2, 2, 3, 8, 1, 7};
@@ -295,10 +295,13 @@ int main() {
     if (!check(blocks, Route::Natural) || f.eqEnabled) return 23;
     std::reverse(blocks.begin(), blocks.end());
     if (!check(blocks, Route::ReverseNatural) ||
-        !check(repeats, Route::ThreeWayQuick) ||
+        !check(repeats, Route::Natural) ||
         !check(alternating, Route::Intro) ||
         !check(almost, Route::Insertion))
         return 24;
+    // 40 equal runs fail at 1600, but qualify at 1601.
+    repeats.push_back(repeats.back());
+    if (!check(repeats, Route::ThreeWayQuick)) return 81;
     std::vector<SortElement> boundaryRuns;
     for (int i = 0; i < 50; ++i) {
         for (int repeat = 0; repeat < 2; ++repeat)

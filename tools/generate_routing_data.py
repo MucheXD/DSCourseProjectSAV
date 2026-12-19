@@ -1,10 +1,22 @@
 #!/usr/bin/env python3
-"""Generate reproducible integer samples that exercise each SortRouter route."""
+
+# Example
+# python3 tools/generate_routing_data.py --count 20000 --seed 42
+# python3 tools/generate_routing_data.py -n 10000 --seed 123 -o routing-samples
+
+"""Generate reproducible integer samples for seven SortRouter targets.
+
+Files use target names (e.g. R05_natural_merge_N4096_S20261218.txt).
+Earlier routes may intercept samples; stderr reports these cases and stdout
+shows actual routes. Existing files are never overwritten.
+"""
 
 from __future__ import annotations
 
 import argparse
 import random
+import sys
+from math import isqrt
 from pathlib import Path
 
 
@@ -47,11 +59,11 @@ def route(values: list[int]) -> tuple[str, dict[str, int | bool]]:
     n = len(values)
     if f["longest"] == n:
         return "01_ready", f
-    if f["distinct"] <= max(16, n // 100):
-        return "02_equal_values", f
     if n - f["longest"] < 2 * (n.bit_length() - 1):
         return "03_insertion", f
-    limit = (n - 1) // 5
+    if f["distinct"] <= max(16, n // 100):
+        return "02_equal_values", f
+    limit = isqrt(n - 1)
     if f["equal_runs"] <= limit:
         return "04_three_way_quick", f
     if f["ascending_runs"] <= limit:
@@ -62,18 +74,18 @@ def route(values: list[int]) -> tuple[str, dict[str, int | bool]]:
 
 
 def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
-    if not 128 <= n <= 2**31:
-        raise ValueError("--count 必须在 128 到 2147483648 之间")
+    if n <= 0:
+        raise ValueError("--count 必须为正整数")
 
     ordered = sorted(rng.sample(range(-(2**31), 2**31), n))
     ready = ordered.copy()
     if rng.randrange(2):
         ready.reverse()
 
-    keys = rng.sample(ordered, min(8, max(16, n // 100)))
+    keys = rng.sample(ordered, min(8, n))
     equal_values = [rng.choice(keys) for _ in range(n)]
     # Force both directions so Ready cannot take precedence over Eq.
-    equal_values[:3] = [min(keys), max(keys), min(keys)]
+    equal_values[:3] = [min(keys), max(keys), min(keys)][:n]
 
     almost = ordered.copy()
     disorder = min(n // 4, 2 * (n.bit_length() - 1) - 1)
@@ -81,26 +93,21 @@ def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
     if rng.randrange(2):
         almost.reverse()
 
-    # Six equal adjacent values per key keep equalRuns strictly below n/5.
-    # More than eqLimit different keys prevents the earlier Eq branch.
-    quick_keys = rng.sample(ordered, (n + 5) // 6)
-    three_way = [key for key in quick_keys for _ in range(6)][:n]
+    runs = max(1, isqrt(n - 1))
+    # Alternate low and high keys to avoid a monotone prefix.
+    keys = ordered[:runs]
+    keys[::2], keys[1::2] = keys[:(runs + 1) // 2], keys[(runs + 1) // 2:][::-1]
+    three_way = [keys[i * runs // n] for i in range(n)]
 
-    # Blocks of at least six (except the tail) keep run counts below n/5.
-    # Disjoint value ranges make every boundary a descent.
-    blocks = []
-    start = 0
-    while start < n:
-        end = min(n, start + rng.randint(6, 12))
-        blocks.append(ordered[start:end])
-        start = end
+    # Reverse the order of balanced ascending blocks, preserving their contents.
+    blocks = [ordered[i * n // runs:(i + 1) * n // runs] for i in range(runs)]
     natural = [value for block in reversed(blocks) for value in block]
     reverse_natural = list(reversed(natural))
 
     intro = ordered.copy()
     for _ in range(100):
         rng.shuffle(intro)
-        if route(intro)[0] == "07_intro":
+        if n <= 16 or route(intro)[0] == "07_intro":
             break
     else:
         raise RuntimeError("未能构造 Intro 样本，请更换随机种子")
@@ -118,20 +125,35 @@ def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-n", "--count", type=int, default=10_000, help="每份数据的整数个数（默认 10000）")
+    parser.add_argument("-n", "--count", type=int, default=4096, help="每份数据的整数个数（默认 4096）")
     parser.add_argument("-o", "--output", type=Path, default=Path(__file__).resolve().parents[1] / "data", help="输出目录（默认项目 data 目录，路由页面直接读取）")
     parser.add_argument("--seed", type=int, default=20261218, help="随机种子（默认 20261218）")
     args = parser.parse_args()
-    if not 128 <= args.count <= 2**31:
-        parser.error("--count 必须在 128 到 2147483648 之间，以支持全部七种路由")
+    if args.count <= 0:
+        parser.error("--count 必须为正整数")
 
+    runs = isqrt(args.count - 1)
+    threshold = max(16, args.count // 100)
     samples = build_samples(args.count, random.Random(args.seed))
     validated = []
     for name, values in samples.items():
         actual, f = route(values)
-        if len(values) != args.count or actual != name:
+        expected = name
+        if name == "04_three_way_quick" and runs <= threshold:
+            expected = "02_equal_values"
+        if args.count <= 16 and name in ("05_natural_merge", "06_reverse_natural_merge", "07_intro"):
+            expected = "02_equal_values"
+        if runs <= threshold and (args.count <= 16 or name == "02_equal_values"):
+            if f["longest"] == args.count:
+                expected = "01_ready"
+            elif args.count - f["longest"] < 2 * (args.count.bit_length() - 1):
+                expected = "03_insertion"
+        if len(values) != args.count or actual != expected:
             raise RuntimeError(f"{name} 样本实际命中 {actual}，特征为 {f}")
-        path = args.output / f"routing_{name}_n{args.count}_seed{args.seed}.txt"
+        if actual != name:
+            print(f"警告：{name} 会被 {actual} 提前截获（isqrt(n-1)={runs}，"
+                  f"不同值阈值={threshold}），仍按目标算法生成。", file=sys.stderr)
+        path = args.output / f"R{name}_N{args.count}_S{args.seed}.txt"
         if path.exists():
             parser.error(f"输出文件已存在，请选择其他输出目录或种子：{path}")
         validated.append((path, values, actual, f))
