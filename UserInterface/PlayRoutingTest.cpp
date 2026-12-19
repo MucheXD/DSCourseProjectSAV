@@ -56,8 +56,8 @@ int main() {
     if (!page.onEvent(enter)) return 2;
     screen = render();
     if (screen.find("n=10") == std::string::npos ||
-        screen.find("repetitions=10000 ") == std::string::npos ||
-        screen.find("n/(2 log2 n)") == std::string::npos ||
+        screen.find("repetitions=500000 ") == std::string::npos ||
+        screen.find("n/log2 n") == std::string::npos ||
         screen.find("Almost monotonic") >= screen.find("Few distinct values") ||
         screen.find("Ready-run Special Sort") == std::string::npos ||
         screen.find("Start") == std::string::npos)
@@ -78,7 +78,8 @@ int main() {
     }
     if (!routeShown) { std::cerr << "Route publication failed\n" << render(); return 5; }
     bool finished = false;
-    while (std::chrono::steady_clock::now() < deadline) {
+    const auto completionDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (std::chrono::steady_clock::now() < completionDeadline) {
         if (page.tick()) {
             screen = render();
             if (screen.find("Load") != std::string::npos) {

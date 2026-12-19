@@ -64,7 +64,7 @@ void SortRouter::scan() {
     auto& f = features;
     f.n = data.size();
     f.eqLimit = f.n < 2 ? 16 : std::max<std::size_t>(
-        16, static_cast<std::size_t>(f.n / (2 * std::log2(f.n))));
+        16, static_cast<std::size_t>(f.n / std::log2(f.n)));
     const auto retainedRunBytes =
         (ascendingRunEnds.capacity() + descendingRunEnds.capacity()) *
         sizeof(std::size_t);

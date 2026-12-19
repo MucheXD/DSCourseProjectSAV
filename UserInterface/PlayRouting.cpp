@@ -1,4 +1,3 @@
-#include "util/QuickSort.hpp"
 #include "PlayRouting.hpp"
 
 #include <algorithm>
@@ -12,6 +11,7 @@
 #include "AlgImpls/AIntroSort.hpp"
 #include "AlgImpls/AMergeSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
+#include "util/QuickSort.hpp"
 
 using Color = TerminalUI::RenderStyle::Color;
 using Flag = TerminalUI::RenderStyle::Flag;
@@ -128,7 +128,7 @@ void PlayRouting::load() {
         input.clear();
         loaded = false;
         hasRouteDisplay = false;
-        pathHint.setText(error.what());
+        pathHint.setText(std::string("  ") + error.what());
         rows = {};
         results.clear();
         completed = 0;
@@ -138,7 +138,7 @@ void PlayRouting::load() {
         return;
     }
     input = std::move(loadedInput);
-    pathHint.setText("Place samples under /data");
+    pathHint.setText("  Place samples under /data");
     loaded = true;
     hasRouteDisplay = false;
     repetitions = repetitionCount(input.size());
@@ -160,7 +160,7 @@ void PlayRouting::refreshControls() {
         controls.addChild(&progress, 1);
         controls.addChild(&stopButton);
     } else if (loaded) {
-        sampleLabel.setText("n=" + std::to_string(input.size()) +
+        sampleLabel.setText("  n=" + std::to_string(input.size()) +
                             " | repetitions=" + std::to_string(repetitions));
         controls.addChild(&sampleLabel, 1);
         controls.addChild(&startButton);

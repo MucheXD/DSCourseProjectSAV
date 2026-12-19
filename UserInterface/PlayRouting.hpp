@@ -55,13 +55,13 @@ private:
     static int repetitionCount(std::size_t size);
 
     TerminalUI::Layout controls{true}, content{false}, features{true}, routes{false}, table{true};
-    TerminalUI::WLabel pathHint{"Place samples under /data"};
+    TerminalUI::WLabel pathHint{"  Place samples under /data"};
     TerminalUI::WLabel sampleLabel;
     std::array<TerminalUI::WList, 8> featureLists;
     std::array<RuleRow, 7> ruleRows{{
         {"Already monotonic (longest = n)", "Ready / reverse"},
         {"Almost monotonic (n-longest < 2*floor(log2(n)))", "Ready-run Special Sort"},
-        {"Few distinct values (<= max(16, n/(2 log2 n)))", "Counting output"},
+        {"Few distinct values (<= max(16, n/log2 n))", "Counting output"},
         {"Few equal runs (< sqrt(n))", "Three-way Quick"},
         {"Few ascending runs (< sqrt(n))", "Natural Merge"},
         {"Few descending runs (< sqrt(n))", "Reverse Natural Merge"},

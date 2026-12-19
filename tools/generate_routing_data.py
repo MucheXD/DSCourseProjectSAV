@@ -22,7 +22,7 @@ from pathlib import Path
 
 def eq_limit(n: int) -> int:
     """Inclusive Eq key limit; Ready handles empty and singleton inputs first."""
-    return 16 if n < 2 else max(16, int(n / (2 * log2(n))))
+    return 16 if n < 2 else max(16, int(n / log2(n)))
 
 
 def features(values: list[int]) -> dict[str, int | bool]:
@@ -65,9 +65,9 @@ def route(values: list[int]) -> tuple[str, dict[str, int | bool]]:
     if f["longest"] == n:
         return "01_ready", f
     if n - f["longest"] < 2 * (n.bit_length() - 1):
-        return "03_insertion", f
+        return "02_insertion", f
     if f["distinct"] <= eq_limit(n):
-        return "02_equal_values", f
+        return "03_equal_values", f
     limit = isqrt(n - 1)
     if f["equal_runs"] <= limit:
         return "04_three_way_quick", f
@@ -87,10 +87,16 @@ def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
     if rng.randrange(2):
         ready.reverse()
 
-    keys = rng.sample(ordered, min(8, n))
-    equal_values = [rng.choice(keys) for _ in range(n)]
-    # Force both directions so Ready cannot take precedence over Eq.
-    equal_values[:3] = [min(keys), max(keys), min(keys)][:n]
+    # Alternate low/high halves so even
+    # across rounds no monotone run exceeds two elements.
+    keys = sorted(rng.sample(ordered, min(8, n)))
+    mid = (len(keys) + 1) // 2
+    cycle = keys.copy()
+    cycle[::2], cycle[1::2] = keys[:mid], keys[mid:]
+    equal_values = [cycle[i % len(cycle)] for i in range(n)]
+    # Preserve the random stream for the other six seeded samples.
+    for _ in range(n):
+        rng.choice(keys)
 
     almost = ordered.copy()
     disorder = min(n // 4, 2 * (n.bit_length() - 1) - 1)
@@ -119,8 +125,8 @@ def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
 
     return {
         "01_ready": ready,
-        "02_equal_values": equal_values,
-        "03_insertion": almost,
+        "02_insertion": almost,
+        "03_equal_values": equal_values,
         "04_three_way_quick": three_way,
         "05_natural_merge": natural,
         "06_reverse_natural_merge": reverse_natural,
@@ -145,14 +151,14 @@ def main() -> None:
         actual, f = route(values)
         expected = name
         if name == "04_three_way_quick" and runs <= threshold:
-            expected = "02_equal_values"
+            expected = "03_equal_values"
         if args.count <= 16 and name in ("05_natural_merge", "06_reverse_natural_merge", "07_intro"):
-            expected = "02_equal_values"
-        if runs <= threshold and (args.count <= 16 or name == "02_equal_values"):
+            expected = "03_equal_values"
+        if args.count <= 16 and runs <= threshold:
             if f["longest"] == args.count:
                 expected = "01_ready"
             elif args.count - f["longest"] < 2 * (args.count.bit_length() - 1):
-                expected = "03_insertion"
+                expected = "02_insertion"
         if len(values) != args.count or actual != expected:
             raise RuntimeError(f"{name} 样本实际命中 {actual}，特征为 {f}")
         if actual != name:

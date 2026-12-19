@@ -270,11 +270,13 @@ int main() {
     if (f.ascendingRuns != 2 || f.descendingRuns != 2 || f.equalRuns != 3 ||
         f.eq.size() != 3 || f.eq.front().value != -1 || f.eq.front().count != 2)
         return 22;
-    std::vector<SortElement> edge;
-    for (int i = 0; i < 512; ++i) edge.emplace_back(i % 28);
-    if (!check(edge, Route::Eq) || f.eq.size() != 28) return 85;
-    edge.back() = SortElement{28};
-    if (!check(edge, Route::Natural) || f.eqEnabled || !f.eq.empty()) return 86;
+    for (auto [n, limit] : {std::pair{512, 56}, std::pair{20000, 1399}}) {
+        std::vector<SortElement> edge;
+        for (int i = 0; i < n; ++i) edge.emplace_back(i % limit);
+        if (!check(edge, Route::Eq) || f.eq.size() != static_cast<std::size_t>(limit)) return 85;
+        edge.back() = SortElement{limit};
+        if (!check(edge, Route::Natural) || f.eqEnabled || !f.eq.empty()) return 86;
+    }
     std::vector<SortElement> atLimit;
     for (int i = 0; i < 3200; ++i) atLimit.emplace_back(((i * 13) % 32 - 16) * 256);
     if (!check(atLimit, Route::Eq) || f.eq.size() != 32 ||
