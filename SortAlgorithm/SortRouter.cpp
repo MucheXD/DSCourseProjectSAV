@@ -139,8 +139,8 @@ SortRouter::Route SortRouter::choose() const {
     if (f.n - f.longest < static_cast<std::size_t>(budget))
         return Route::Insertion;
     if (f.eqEnabled) return Route::Eq;
-    // 对整数段数，runs < N/3 等价于 runs <= (N-1)/3。
-    const auto limit = (f.n - 1) / 3;
+    // 对整数段数，runs < N/4 等价于 runs <= (N-1)/4。
+    const auto limit = (f.n - 1) / 4;
     if (f.equalRuns <= limit) return Route::ThreeWayQuick;
     if (f.ascendingRuns <= limit) return Route::Natural;
     if (f.descendingRuns <= limit) return Route::ReverseNatural;

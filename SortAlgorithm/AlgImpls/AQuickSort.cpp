@@ -1,6 +1,5 @@
 #include "AQuickSort.hpp"
 
-#include <compare>
 #include <utility>
 
 namespace SortAlgorithm {
@@ -25,34 +24,36 @@ void AQuickSort::partitionSort(std::size_t first, std::size_t last) {
         const auto pivot = last - 1;
         exchange(first + (last - first) / 2, pivot);
         context.record(Op::Pivot, {pivot});
-        auto lower = first, upper = pivot;
-        // [lower, i) 等于枢轴，[i, upper) 尚未分类。
-        for (auto i = first; i < upper;) {
-            if (canceled()) break;
-            context.record(Op::Loop, 2);
-            context.record(Op::Compare, {i, pivot});
-            const auto order = static_cast<int>(data[i]) <=> static_cast<int>(data[pivot]);
-            if (order < 0) {
-                exchange(lower++, i++);
-            } else if (order > 0) {
-                exchange(i, --upper);
-            } else {
-                ++i;
+        auto left = first, right = pivot;
+        // [left, right) 尚未分类；两侧扫描都在等值处停下，避免重复值偏向同一侧。
+        while (left < right && !canceled()) {
+            while (left < right && !canceled()) {
+                context.record(Op::Loop, 2);
+                context.record(Op::Compare, {left, pivot});
+                if (int(data[left]) >= int(data[pivot])) break;
+                ++left;
+            }
+            while (left < right && !canceled()) {
+                context.record(Op::Loop, 2);
+                context.record(Op::Compare, {right - 1, pivot});
+                if (int(data[right - 1]) <= int(data[pivot])) break;
+                --right;
+            }
+            if (left < right && !canceled()) {
+                exchange(left, --right);
+                if (left < right) ++left;
             }
         }
+        if (canceled()) break;
         context.record(Op::ClearPivot, {pivot});
-        exchange(upper, pivot);
-        for (auto i = lower; i <= upper; ++i) {
-            if (canceled()) break;
-            context.record(Op::Loop, 2);
-            context.record(Op::MarkSorted, {i});
-        }
-        if (lower - first < last - (upper + 1)) {
-            if (lower - first > 1) partitionSort(first, lower);
-            first = upper + 1;
+        exchange(left, pivot);
+        context.record(Op::MarkSorted, {left});
+        if (left - first < last - (left + 1)) {
+            if (left - first > 1) partitionSort(first, left);
+            first = left + 1;
         } else {
-            if (last - (upper + 1) > 1) partitionSort(upper + 1, last);
-            last = lower;
+            if (last - (left + 1) > 1) partitionSort(left + 1, last);
+            last = left;
         }
     }
     context.record(Op::FunctionLeave);

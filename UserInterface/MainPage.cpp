@@ -1,7 +1,5 @@
 #include "MainPage.hpp"
 
-#include "Render/Renderer.hpp"
-
 using Color = TerminalUI::RenderStyle::Color;
 
 MainPage::MainPage() {
@@ -40,12 +38,4 @@ void MainPage::refreshMode() {
     constexpr Color colors[] = {Color::Yellow, Color::Aqua, Color::Green};
     modeButton.setText(labels[pageMode]);
     modeButton.setColorTheme(colors[pageMode]);
-}
-
-int main() {
-    MainPage page;
-    TerminalUI::Renderer renderer(page.getRoot());
-    return renderer.run([&] {
-        if (page.tick()) renderer.requestUpdate();
-    });
 }

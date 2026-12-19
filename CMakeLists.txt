@@ -55,8 +55,9 @@ if(BUILD_TESTING)
     set_tests_properties(routing_tests PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
-add_executable(dscpsav UserInterface/MainPage.cpp UserInterface/VisualMode.cpp
-    UserInterface/RankMode.cpp UserInterface/PlayRouting.cpp)
+add_executable(dscpsav UserInterface/main.cpp UserInterface/MainPage.cpp
+    UserInterface/VisualMode.cpp UserInterface/RankMode.cpp
+    UserInterface/PlayRouting.cpp)
 target_link_libraries(dscpsav PRIVATE terminalui sortalgorithm Threads::Threads)
 
 if(MSVC)

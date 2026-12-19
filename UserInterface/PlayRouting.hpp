@@ -62,9 +62,9 @@ private:
         {"Already monotonic (longest = n)", "Ready / reverse"},
         {"Almost monotonic (n-longest < 2*floor(log2(n)))", "Ready-run Special Sort"},
         {"Few distinct values (<= max(16, n/100))", "Counting output"},
-        {"Few equal runs (< n/3)", "Three-way Quick"},
-        {"Few ascending runs (< n/3)", "Natural Merge"},
-        {"Few descending runs (< n/3)", "Reverse Natural Merge"},
+        {"Few equal runs (< n/4)", "Three-way Quick"},
+        {"Few ascending runs (< n/4)", "Natural Merge"},
+        {"Few descending runs (< n/4)", "Reverse Natural Merge"},
         {"Otherwise", "Intro Sort"}}};
     std::unique_ptr<TerminalUI::WSelector> samples;
     TerminalUI::WButton loadButton{"Load"}, startButton{"Start"}, stopButton{"Stop"}, backButton{"Back"};

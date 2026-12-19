@@ -115,6 +115,14 @@ int main() {
     ARadixSort radix;
     ANaturalMergeSort natural, reverseNatural(true);
     ATWQuickSort threeWay;
+    // 二路快排继续处理等值元素，三路快排一轮就能排除整个等值区。
+    const std::vector<SortElement> equalKeys(64, SortElement{7});
+    quick.setData(equalKeys);
+    threeWay.setData(equalKeys);
+    if (!quick.run(false) || !threeWay.run(false) ||
+        quick.getContext().statistics().comparisons <= equalKeys.size() - 1 ||
+        threeWay.getContext().statistics().comparisons != equalKeys.size() - 1)
+        return 82;
     AIntroSort intro;
     SortRouter router;
     AlgorithmBase* newAlgorithms[] = {&shell,   &heap,           &radix,
@@ -274,7 +282,7 @@ int main() {
         blocks.emplace_back((i + 20) % 40);
         alternating.emplace_back(i % 2 ? 100 - i : i);
         almost.emplace_back(40 - i);
-        for (int j = 0; j < 4; ++j) repeats.emplace_back(blocks.back());
+        for (int j = 0; j < 5; ++j) repeats.emplace_back(blocks.back());
     }
     {
         std::vector<SortElement> values{0, 2, 2, 3, 8, 1, 7};
@@ -291,6 +299,10 @@ int main() {
         !check(alternating, Route::Intro) ||
         !check(almost, Route::Insertion))
         return 24;
+    std::vector<SortElement> equalAtQuarter;
+    for (const auto value : blocks)
+        for (int j = 0; j < 4; ++j) equalAtQuarter.push_back(value);
+    if (!check(equalAtQuarter, Route::Natural)) return 82;
 
     // 路由记录与具体算法记录独立，然后汇总为连续的操作历史。
     {
