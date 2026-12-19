@@ -4,7 +4,7 @@
 #include <thread>
 
 #include "SortContext.hpp"
-#include "RandomGenerator.hpp"
+#include "util/RandomGenerator.hpp"
 #include "Widgets/WList.hpp"
 #include "Widgets/WProgress.hpp"
 #include "Widgets/WSelector.hpp"

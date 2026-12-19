@@ -1,3 +1,4 @@
+#include "util/QuickSort.hpp"
 #include "RankMode.hpp"
 
 #include <algorithm>
@@ -175,7 +176,10 @@ void RankMode::refresh() {
     std::vector<const Row*> order;
     for (const auto& row : rows)
         if (row.samples) order.push_back(&row);
-    std::stable_sort(order.begin(), order.end(), [this](auto a, auto b) {
+    util::quickSort(order.begin(), order.end(), [this](auto a, auto b) {
+        // Preserve the original row order on ties in either direction.
+        if (key == Name ? a->name == b->name : a->values[key] == b->values[key])
+            return a < b;
         if (!ascending) std::swap(a, b);
         return key == Name ? a->name < b->name
                            : a->values[key] < b->values[key];

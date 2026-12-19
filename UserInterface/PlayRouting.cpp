@@ -1,3 +1,4 @@
+#include "util/QuickSort.hpp"
 #include "PlayRouting.hpp"
 
 #include <algorithm>
@@ -77,7 +78,7 @@ PlayRouting::PlayRouting() : Layout(false) {
             if (!ec && entry.is_regular_file())
                 sampleFiles.push_back(entry.path());
     }
-    std::sort(sampleFiles.begin(), sampleFiles.end());
+    util::quickSort(sampleFiles.begin(), sampleFiles.end());
     if (!sampleFiles.empty()) {
         std::vector<std::string> names;
         for (const auto& file : sampleFiles)

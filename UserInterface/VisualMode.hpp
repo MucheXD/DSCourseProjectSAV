@@ -16,7 +16,7 @@
 #include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
 #include "SortRouter.hpp"
-#include "RandomGenerator.hpp"
+#include "util/RandomGenerator.hpp"
 #include "Widgets/Layout.hpp"
 #include "Widgets/WButton.hpp"
 #include "Widgets/WColoredBar.hpp"
