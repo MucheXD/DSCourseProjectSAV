@@ -16,8 +16,13 @@ from __future__ import annotations
 import argparse
 import random
 import sys
-from math import isqrt
+from math import isqrt, log2
 from pathlib import Path
+
+
+def eq_limit(n: int) -> int:
+    """Inclusive Eq key limit; Ready handles empty and singleton inputs first."""
+    return 16 if n < 2 else max(16, int(n / (2 * log2(n))))
 
 
 def features(values: list[int]) -> dict[str, int | bool]:
@@ -61,7 +66,7 @@ def route(values: list[int]) -> tuple[str, dict[str, int | bool]]:
         return "01_ready", f
     if n - f["longest"] < 2 * (n.bit_length() - 1):
         return "03_insertion", f
-    if f["distinct"] <= max(16, n // 100):
+    if f["distinct"] <= eq_limit(n):
         return "02_equal_values", f
     limit = isqrt(n - 1)
     if f["equal_runs"] <= limit:
@@ -133,7 +138,7 @@ def main() -> None:
         parser.error("--count 必须为正整数")
 
     runs = isqrt(args.count - 1)
-    threshold = max(16, args.count // 100)
+    threshold = eq_limit(args.count)
     samples = build_samples(args.count, random.Random(args.seed))
     validated = []
     for name, values in samples.items():

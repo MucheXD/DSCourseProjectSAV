@@ -270,6 +270,11 @@ int main() {
     if (f.ascendingRuns != 2 || f.descendingRuns != 2 || f.equalRuns != 3 ||
         f.eq.size() != 3 || f.eq.front().value != -1 || f.eq.front().count != 2)
         return 22;
+    std::vector<SortElement> edge;
+    for (int i = 0; i < 512; ++i) edge.emplace_back(i % 28);
+    if (!check(edge, Route::Eq) || f.eq.size() != 28) return 85;
+    edge.back() = SortElement{28};
+    if (!check(edge, Route::Natural) || f.eqEnabled || !f.eq.empty()) return 86;
     std::vector<SortElement> atLimit;
     for (int i = 0; i < 3200; ++i) atLimit.emplace_back(((i * 13) % 32 - 16) * 256);
     if (!check(atLimit, Route::Eq) || f.eq.size() != 32 ||
@@ -295,13 +300,13 @@ int main() {
     if (!check(blocks, Route::Natural) || f.eqEnabled) return 23;
     std::reverse(blocks.begin(), blocks.end());
     if (!check(blocks, Route::ReverseNatural) ||
-        !check(repeats, Route::Natural) ||
+        !check(repeats, Route::Eq) ||
         !check(alternating, Route::Intro) ||
         !check(almost, Route::Insertion))
         return 24;
-    // 40 equal runs fail at 1600, but qualify at 1601.
+    // Eq takes precedence on both sides of the 40-run boundary.
     repeats.push_back(repeats.back());
-    if (!check(repeats, Route::ThreeWayQuick)) return 81;
+    if (!check(repeats, Route::Eq)) return 81;
     std::vector<SortElement> boundaryRuns;
     for (int i = 0; i < 50; ++i) {
         for (int repeat = 0; repeat < 2; ++repeat)

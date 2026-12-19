@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <compare>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -62,7 +63,8 @@ void SortRouter::scan() {
     descendingRunEnds.clear();
     auto& f = features;
     f.n = data.size();
-    f.eqLimit = std::max<std::size_t>(16, f.n / 100);
+    f.eqLimit = f.n < 2 ? 16 : std::max<std::size_t>(
+        16, static_cast<std::size_t>(f.n / (2 * std::log2(f.n))));
     const auto retainedRunBytes =
         (ascendingRunEnds.capacity() + descendingRunEnds.capacity()) *
         sizeof(std::size_t);

@@ -57,6 +57,7 @@ int main() {
     screen = render();
     if (screen.find("n=10") == std::string::npos ||
         screen.find("repetitions=10000 ") == std::string::npos ||
+        screen.find("n/(2 log2 n)") == std::string::npos ||
         screen.find("Almost monotonic") >= screen.find("Few distinct values") ||
         screen.find("Ready-run Special Sort") == std::string::npos ||
         screen.find("Start") == std::string::npos)
