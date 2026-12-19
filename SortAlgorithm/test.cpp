@@ -282,7 +282,7 @@ int main() {
         blocks.emplace_back((i + 20) % 40);
         alternating.emplace_back(i % 2 ? 100 - i : i);
         almost.emplace_back(40 - i);
-        for (int j = 0; j < 5; ++j) repeats.emplace_back(blocks.back());
+        for (int j = 0; j < 6; ++j) repeats.emplace_back(blocks.back());
     }
     {
         std::vector<SortElement> values{0, 2, 2, 3, 8, 1, 7};
@@ -299,10 +299,18 @@ int main() {
         !check(alternating, Route::Intro) ||
         !check(almost, Route::Insertion))
         return 24;
-    std::vector<SortElement> equalAtQuarter;
-    for (const auto value : blocks)
-        for (int j = 0; j < 4; ++j) equalAtQuarter.push_back(value);
-    if (!check(equalAtQuarter, Route::Natural)) return 82;
+    std::vector<SortElement> boundaryRuns;
+    for (int i = 0; i < 50; ++i) {
+        for (int repeat = 0; repeat < 2; ++repeat)
+            boundaryRuns.emplace_back(i);
+        for (int repeat = 0; repeat < 2; ++repeat)
+            boundaryRuns.emplace_back(99 - i);
+    }
+    if (!check(boundaryRuns, Route::Intro) ||
+        router.getFeatures().equalRuns != 100 ||
+        router.getFeatures().ascendingRuns != 50 ||
+        router.getFeatures().descendingRuns != 51)
+        return 84;
 
     // 路由记录与具体算法记录独立，然后汇总为连续的操作历史。
     {

@@ -16,6 +16,7 @@
 #include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
 #include "SortRouter.hpp"
+#include "RandomGenerator.hpp"
 #include "Widgets/Layout.hpp"
 #include "Widgets/WButton.hpp"
 #include "Widgets/WColoredBar.hpp"
@@ -58,11 +59,16 @@ private:
         return names;
     }()};
     SortAlgorithm::AlgorithmBase* algorithm = nullptr;
+    RandomGenerator random;
 
     void start();
     void animate();
     void showStep();
     void setState(State next);
+    static TerminalUI::RenderStyle textStyle(
+        TerminalUI::RenderStyle::Color fg, bool bold = false);
+    static TerminalUI::RenderStyle::Color markColor(
+        SortAlgorithm::SortContext::Mark mark);
 
     TerminalUI::WButton startButton{"START"};
     TerminalUI::WButton pauseButton{"Pause"};

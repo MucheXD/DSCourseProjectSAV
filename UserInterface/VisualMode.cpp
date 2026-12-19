@@ -1,24 +1,17 @@
 #include "VisualMode.hpp"
 
 #include <iterator>
-#include <random>
 
 using TerminalUI::RenderStyle;
 using Color = TerminalUI::RenderStyle::Color;
 using Flag = TerminalUI::RenderStyle::Flag;
 
-namespace {
-
 using Mark = SortAlgorithm::SortContext::Mark;
-Color markColor(Mark mark);
 
-constexpr Flag noFlag = static_cast<Flag>(0);
-
-RenderStyle textStyle(Color fg, bool bold = false) {
+RenderStyle VisualMode::textStyle(Color fg, bool bold) {
+    constexpr Flag noFlag = static_cast<Flag>(0);
     return RenderStyle(fg, Color::Default, bold ? Flag::Bold : noFlag);
 }
-
-}  // namespace
 
 VisualMode::VisualMode() : Layout(false) {
     panelRow.addChild(&panelPadLeft);
@@ -93,10 +86,11 @@ VisualMode::VisualMode() : Layout(false) {
 }
 
 void VisualMode::start() {
-    std::mt19937 engine(std::random_device{}());
-    std::uniform_int_distribution<int> value(1, 40);
+    auto values = random.integers(15, 1, 15);
+    random.shuffle(values);
     std::vector<SortAlgorithm::SortElement> input;
-    for (int i = 0; i < 15; ++i) input.emplace_back(value(engine));
+    input.reserve(values.size());
+    for (int value : values) input.emplace_back(value);
     algorithm = algorithms[algorithmSelector.getIndex()];
     algorithm->setData(std::move(input));
     algorithm->run(true);
@@ -173,9 +167,7 @@ bool VisualMode::tick() {
     return true;
 }
 
-namespace {
-
-Color markColor(Mark mark) {
+Color VisualMode::markColor(Mark mark) {
     switch (mark) {
         case Mark::None:
             return Color::Blue;
@@ -194,8 +186,6 @@ Color markColor(Mark mark) {
     }
     throw std::logic_error("Unknown sort mark");
 }
-
-}  // namespace
 
 void VisualMode::showStep() {
     const auto& context = algorithm->getContext();

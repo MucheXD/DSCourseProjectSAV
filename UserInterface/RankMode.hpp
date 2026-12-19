@@ -4,6 +4,7 @@
 #include <thread>
 
 #include "SortContext.hpp"
+#include "RandomGenerator.hpp"
 #include "Widgets/WList.hpp"
 #include "Widgets/WProgress.hpp"
 #include "Widgets/WSelector.hpp"
@@ -63,4 +64,5 @@ private:
     std::vector<Sample> results;
     std::atomic_size_t published{0};
     std::jthread worker;
+    RandomGenerator random;
 };

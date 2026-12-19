@@ -51,7 +51,7 @@ def route(values: list[int]) -> tuple[str, dict[str, int | bool]]:
         return "02_equal_values", f
     if n - f["longest"] < 2 * (n.bit_length() - 1):
         return "03_insertion", f
-    limit = (n - 1) // 4
+    limit = (n - 1) // 5
     if f["equal_runs"] <= limit:
         return "04_three_way_quick", f
     if f["ascending_runs"] <= limit:
@@ -81,17 +81,17 @@ def build_samples(n: int, rng: random.Random) -> dict[str, list[int]]:
     if rng.randrange(2):
         almost.reverse()
 
-    # Five equal adjacent values per key keep equalRuns strictly below n/4.
+    # Six equal adjacent values per key keep equalRuns strictly below n/5.
     # More than eqLimit different keys prevents the earlier Eq branch.
-    quick_keys = rng.sample(ordered, (n + 4) // 5)
-    three_way = [key for key in quick_keys for _ in range(5)][:n]
+    quick_keys = rng.sample(ordered, (n + 5) // 6)
+    three_way = [key for key in quick_keys for _ in range(6)][:n]
 
-    # Blocks of at least five (except the tail) keep run counts below n/4.
+    # Blocks of at least six (except the tail) keep run counts below n/5.
     # Disjoint value ranges make every boundary a descent.
     blocks = []
     start = 0
     while start < n:
-        end = min(n, start + rng.randint(5, 12))
+        end = min(n, start + rng.randint(6, 12))
         blocks.append(ordered[start:end])
         start = end
     natural = [value for block in reversed(blocks) for value in block]

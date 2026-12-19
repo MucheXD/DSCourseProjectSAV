@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <iomanip>
-#include <random>
 #include <sstream>
 
 #include "AlgImpls/ABubbleSort.hpp"
@@ -96,14 +95,13 @@ void RankMode::benchmark(std::stop_token token, int size) {
                                                           {&intro, false},
                                                           {&adaptive, false}};
     static_assert(std::size(algorithms) == algorithmCount);
-    std::mt19937 rng(std::random_device{}());
-    std::uniform_int_distribution<int> randomValue(1, size);
     std::vector<SortElement> input;
     input.reserve(size);
     std::size_t index = 0;
     for (int round = 0; round < repetitions; ++round) {
         input.clear();
-        for (int i = 0; i < size; ++i) input.emplace_back(randomValue(rng));
+        for (int value : random.integers(size, 1, size))
+            input.emplace_back(value);
         for (auto [algorithm, stable] : algorithms) {
             if (token.stop_requested()) return;
             algorithm->setData(input);

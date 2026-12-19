@@ -1,12 +1,11 @@
 
 #pragma once
 
-#include <cstdlib>
-
 #include "../Render/AreaBuffer.hpp"
 #include "../Render/RenderBlock.hpp"
 #include "../Render/RenderStyle.hpp"
 #include "WidgetBase.hpp"
+#include "../../UserInterface/RandomGenerator.hpp"
 
 namespace TerminalUI {
 
@@ -28,16 +27,14 @@ public:
 
 private:
     Size preferredSize = {1, 1};
+    RandomGenerator random;
 
     // 亮色前景 + 暗色背景的随机真彩色，保证字符可读
-    static RenderStyle randomStyle(bool inv = false) {
-        auto randWithin = [](int lo, int hi) {
-            return lo + std::rand() % (hi - lo + 1);
-        };
-        int fg = (randWithin(192, 255) << 16) | (randWithin(192, 255) << 8) |
-                 randWithin(192, 255);
-        int bg = (randWithin(0, 64) << 16) | (randWithin(0, 64) << 8) |
-                 randWithin(0, 64);
+    RenderStyle randomStyle(bool inv = false) {
+        int fg = (random.integer(192, 255) << 16) |
+                 (random.integer(192, 255) << 8) | random.integer(192, 255);
+        int bg = (random.integer(0, 64) << 16) |
+                 (random.integer(0, 64) << 8) | random.integer(0, 64);
         if (inv) std::swap(fg, bg);
         return RenderStyle(fg, bg);
     }
