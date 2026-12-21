@@ -1,5 +1,4 @@
 #include "MainPage.hpp"
-
 #include "Render/Renderer.hpp"
 
 int main() {

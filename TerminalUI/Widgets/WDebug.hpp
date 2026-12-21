@@ -1,11 +1,11 @@
 
 #pragma once
 
+#include "../../UserInterface/util/RandomGenerator.hpp"
 #include "../Render/AreaBuffer.hpp"
 #include "../Render/RenderBlock.hpp"
 #include "../Render/RenderStyle.hpp"
 #include "WidgetBase.hpp"
-#include "../../UserInterface/RandomGenerator.hpp"
 
 namespace TerminalUI {
 
@@ -33,8 +33,8 @@ private:
     RenderStyle randomStyle(bool inv = false) {
         int fg = (random.integer(192, 255) << 16) |
                  (random.integer(192, 255) << 8) | random.integer(192, 255);
-        int bg = (random.integer(0, 64) << 16) |
-                 (random.integer(0, 64) << 8) | random.integer(0, 64);
+        int bg = (random.integer(0, 64) << 16) | (random.integer(0, 64) << 8) |
+                 random.integer(0, 64);
         if (inv) std::swap(fg, bg);
         return RenderStyle(fg, bg);
     }

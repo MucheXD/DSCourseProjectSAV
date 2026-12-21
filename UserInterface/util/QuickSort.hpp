@@ -21,4 +21,4 @@ void quickSort(It first, It last, Compare less = {}) {
     quickSort(right + 1, last, less);
 }
 
-} // namespace util
+}  // namespace util

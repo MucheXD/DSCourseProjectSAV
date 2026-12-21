@@ -7,11 +7,18 @@ public:
     PageBody() { addChild(&visual, 1); }
     bool isVisual() const { return showingVisual; }
     bool tick() { return showingVisual ? visual.tick() : rank.tick(); }
-    void stop() { if (showingVisual) visual.pause(); else rank.stop(); }
+    void stop() {
+        if (showingVisual)
+            visual.pause();
+        else
+            rank.stop();
+    }
 
     void toggle() {
-        if (showingVisual) visual.pause();
-        else rank.stop();
+        if (showingVisual)
+            visual.pause();
+        else
+            rank.stop();
         showingVisual = !showingVisual;
         clearChildren();
         if (showingVisual)

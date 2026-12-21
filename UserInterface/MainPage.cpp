@@ -26,8 +26,10 @@ MainPage::MainPage() {
         }
         root.clearChildren();
         root.addChild(&headerRow);
-        root.addChild(pageMode == 2 ? static_cast<TerminalUI::LogicComponent*>(&routing)
-                                    : static_cast<TerminalUI::LogicComponent*>(&body), 1);
+        root.addChild(pageMode == 2
+                          ? static_cast<TerminalUI::LogicComponent*>(&routing)
+                          : static_cast<TerminalUI::LogicComponent*>(&body),
+                      1);
         refreshMode();
     });
     refreshMode();

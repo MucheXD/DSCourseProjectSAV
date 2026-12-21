@@ -38,10 +38,11 @@ int main() {
         if (std::chrono::steady_clock::now() > completionDeadline) return 8;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    for (const char* name : {"Quick Sort", "Merge Sort", "Insertion Sort",
-                             "Selection Sort", "Bubble Sort", "Shell Sort",
-                             "Heap Sort", "Radix Sort", "Natural Merge Sort",
-                             "Three-Way Quick Sort", "Intro Sort", "Adaptive Sort"}) {
+    for (const char* name :
+         {"Quick Sort", "Merge Sort", "Insertion Sort", "Selection Sort",
+          "Bubble Sort", "Shell Sort", "Heap Sort", "Radix Sort",
+          "Natural Merge Sort", "Three-Way Quick Sort", "Intro Sort",
+          "Adaptive Sort"}) {
         if (!has(name)) return 9;
     }
     page.stop();

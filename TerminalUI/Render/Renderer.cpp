@@ -18,7 +18,8 @@ int Renderer::run(std::function<void()> tick) {
 
         const Size terminalSize = getTerminalSize();
         if (tick) tick();
-        if (!dirty.exchange(false) && !event && terminalSize == lastTerminalSize)
+        if (!dirty.exchange(false) && !event &&
+            terminalSize == lastTerminalSize)
             continue;
         if (!updatePage()) return 1;
         lastTerminalSize = terminalSize;

@@ -27,8 +27,7 @@ public:
         RenderBlock block(text, textStyle);
         if (block.getWidth() > size.w) block.takeLeft(size.w, true);
         // 水平、垂直都居中：整块面板只有这一行内容。
-        buffer.setBlock({(size.w - block.getWidth()) / 2, size.h / 2},
-                        block);
+        buffer.setBlock({(size.w - block.getWidth()) / 2, size.h / 2}, block);
         return buffer;
     }
 
@@ -40,10 +39,9 @@ public:
 private:
     Size preferredSize = {0, 0};
     std::string text;
-    RenderStyle background{RenderStyle::Color::Gray,
-                           RenderStyle::Color::Gray};
-    RenderStyle textStyle{RenderStyle::Color::White,
-                          RenderStyle::Color::Gray, RenderStyle::Flag::Bold};
+    RenderStyle background{RenderStyle::Color::Gray, RenderStyle::Color::Gray};
+    RenderStyle textStyle{RenderStyle::Color::White, RenderStyle::Color::Gray,
+                          RenderStyle::Flag::Bold};
 };
 
 }  // namespace TerminalUI

@@ -41,8 +41,8 @@ public:
     // 横向期望大小由数值极差决定，纵向期望大小由元素个数决定。
     Size getPreferredSize() override {
         if (values.empty()) return {0, 0};
-        const auto [minIt, maxIt] = std::minmax_element(values.begin(),
-                                                        values.end());
+        const auto [minIt, maxIt] =
+            std::minmax_element(values.begin(), values.end());
         const auto range = static_cast<long long>(*maxIt) - *minIt;
         return {static_cast<int>(std::clamp<long long>(
                     range, 1, std::numeric_limits<int>::max())),
@@ -54,8 +54,8 @@ public:
         if (size.w <= 0 || size.h <= 0 || values.empty())
             return AreaBuffer(size);
 
-        const auto [minIt, maxIt] = std::minmax_element(values.begin(),
-                                                        values.end());
+        const auto [minIt, maxIt] =
+            std::minmax_element(values.begin(), values.end());
         const int minValue = *minIt;
         const int maxValue = *maxIt;
         const long long range =
@@ -64,9 +64,9 @@ public:
         // 数值区宽度按最长数字对齐；空间不足时优先保留 Y 轴与 Bar。
         int desiredValueWidth = 0;
         for (int value : values)
-            desiredValueWidth = std::max(
-                desiredValueWidth,
-                static_cast<int>(std::to_string(value).size()));
+            desiredValueWidth =
+                std::max(desiredValueWidth,
+                         static_cast<int>(std::to_string(value).size()));
         const int axisWidth = size.w > 0 ? 1 : 0;
         const int valueWidth =
             std::min(desiredValueWidth, std::max(0, size.w - axisWidth - 1));
@@ -108,13 +108,13 @@ public:
             if (barWidth > 0) {
                 double ratio = 1.0;
                 if (range > 0)
-                    ratio = static_cast<double>(
-                                static_cast<long long>(value) -
-                                static_cast<long long>(minValue)) /
-                            static_cast<double>(range);
-                const int barLength = std::clamp(
-                    static_cast<int>(std::lround(ratio * barWidth)), 1,
-                    barWidth);
+                    ratio =
+                        static_cast<double>(static_cast<long long>(value) -
+                                            static_cast<long long>(minValue)) /
+                        static_cast<double>(range);
+                const int barLength =
+                    std::clamp(static_cast<int>(std::lround(ratio * barWidth)),
+                               1, barWidth);
                 if (barLength > 0) {
                     RenderBlock bar;
                     bar.setSpace(barLength);

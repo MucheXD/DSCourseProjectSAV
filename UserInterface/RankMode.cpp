@@ -1,4 +1,3 @@
-#include "util/QuickSort.hpp"
 #include "RankMode.hpp"
 
 #include <algorithm>
@@ -6,17 +5,18 @@
 #include <sstream>
 
 #include "AlgImpls/ABubbleSort.hpp"
+#include "AlgImpls/AHeapSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
 #include "AlgImpls/AIntroSort.hpp"
 #include "AlgImpls/AMergeSort.hpp"
 #include "AlgImpls/ANaturalMergeSort.hpp"
-#include "AlgImpls/AShellSort.hpp"
-#include "AlgImpls/AHeapSort.hpp"
-#include "AlgImpls/ARadixSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
+#include "AlgImpls/ARadixSort.hpp"
 #include "AlgImpls/ASelectionSort.hpp"
+#include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
 #include "SortRouter.hpp"
+#include "util/QuickSort.hpp"
 
 using Color = TerminalUI::RenderStyle::Color;
 
@@ -83,18 +83,11 @@ void RankMode::benchmark(std::stop_token token, int size) {
     ATWQuickSort threeWayQuick;
     AIntroSort intro;
     SortRouter adaptive;
-    const std::pair<AlgorithmBase*, bool> algorithms[] = {{&quick, false},
-                                                          {&merge, true},
-                                                          {&insertion, true},
-                                                          {&selection, false},
-                                                          {&bubble, true},
-                                                          {&shell, false},
-                                                          {&heap, false},
-                                                          {&radix, true},
-                                                          {&naturalMerge, true},
-                                                          {&threeWayQuick, false},
-                                                          {&intro, false},
-                                                          {&adaptive, false}};
+    const std::pair<AlgorithmBase*, bool> algorithms[] = {
+        {&quick, false},         {&merge, true},  {&insertion, true},
+        {&selection, false},     {&bubble, true}, {&shell, false},
+        {&heap, false},          {&radix, true},  {&naturalMerge, true},
+        {&threeWayQuick, false}, {&intro, false}, {&adaptive, false}};
     static_assert(std::size(algorithms) == algorithmCount);
     std::vector<SortElement> input;
     input.reserve(size);

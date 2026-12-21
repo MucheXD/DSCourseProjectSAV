@@ -15,14 +15,17 @@ int main() {
     WSelector selector{{"A", "Longer", "C"}};
     const Event enter{Event::Type::Control, 'J'};
     const Event left{Event::Type::Arrow, static_cast<char>(Event::Arrow::Left)};
-    const Event right{Event::Type::Arrow, static_cast<char>(Event::Arrow::Right)};
+    const Event right{Event::Type::Arrow,
+                      static_cast<char>(Event::Arrow::Right)};
     if (!selector.isFocusable() || selector.onEvent(left)) return 3;
     if (!selector.onEvent(enter) || !selector.onEvent(left) ||
-        selector.getIndex() != 2) return 4;
+        selector.getIndex() != 2)
+        return 4;
     if (!selector.onEvent(right) || selector.getIndex() != 0) return 5;
     if (selector.onEvent({Event::Type::Raw, 'x'}) || selector.onEvent(right))
         return 6;
     if (!selector.onEvent(enter) || !selector.onEvent(enter) ||
-        selector.onEvent(left)) return 7;
+        selector.onEvent(left))
+        return 7;
     return 0;
 }

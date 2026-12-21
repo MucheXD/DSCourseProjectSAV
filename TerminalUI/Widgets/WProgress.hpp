@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+
 #include "WLabel.hpp"
 
 namespace TerminalUI {
@@ -19,7 +20,8 @@ public:
         for (int x = 0; x < size.w;) {
             const bool filled = x < split;
             const int width = (filled ? split : size.w) - x;
-            RenderStyle style(Color::Black, filled ? Color::Green : Color::White,
+            RenderStyle style(Color::Black,
+                              filled ? Color::Green : Color::White,
                               RenderStyle::Flag::Bold);
             result.fill({x, 0}, {width, size.h}, RenderBlock(" ", style));
             label.setStyle(style);
@@ -31,6 +33,7 @@ public:
         }
         return result;
     }
+
 private:
     using Color = RenderStyle::Color;
     double fraction = 0;

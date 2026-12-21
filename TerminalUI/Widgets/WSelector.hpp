@@ -10,7 +10,8 @@ namespace TerminalUI {
 
 class WSelector : public WidgetBase {
 public:
-    explicit WSelector(std::vector<std::string> options, std::size_t initial = 0)
+    explicit WSelector(std::vector<std::string> options,
+                       std::size_t initial = 0)
         : options(std::move(options)), index(initial) {
         if (this->options.empty())
             throw std::invalid_argument(
@@ -22,7 +23,9 @@ public:
     std::size_t getIndex() const { return index; }
     void setDisabled(bool value) { enabled = !value; }
     void setOptions(std::vector<std::string> values) {
-        if (values.empty()) throw std::invalid_argument("WSelector requires at least one option");
+        if (values.empty())
+            throw std::invalid_argument(
+                "WSelector requires at least one option");
         options = std::move(values);
         index = 0;
         selected = false;
@@ -60,9 +63,9 @@ public:
         using Flag = RenderStyle::Flag;
         AreaBuffer buffer(size);
         if (size.w <= 0 || size.h <= 0) return buffer;
-        RenderStyle style(enabled ? Color::Black : Color::Gray,
-                          enabled ? (selected ? Color::Green : Color::White)
-                                  : Color::Black);
+        RenderStyle style(
+            enabled ? Color::Black : Color::Gray,
+            enabled ? (selected ? Color::Green : Color::White) : Color::Black);
         if (focused) style.flags = Flag::Bold | Flag::Underline;
         buffer.fill({0, 0}, size, RenderBlock(" ", style));
         int margin = 0;

@@ -10,7 +10,9 @@ namespace TerminalUI {
 class WCounter : public WidgetBase {
 public:
     explicit WCounter(std::uint64_t value = 0, unsigned digits = 6)
-        : digits(digits) { setValue(value); }
+        : digits(digits) {
+        setValue(value);
+    }
 
     void setValue(std::uint64_t value) {
         number = std::to_string(value);
@@ -28,10 +30,12 @@ public:
         if (result.isZeroSize()) return result;
         using Color = RenderStyle::Color;
         if (!padding.empty())
-            result.setBlock({0, 0}, RenderBlock(padding, RenderStyle(Color::Gray)));
+            result.setBlock({0, 0},
+                            RenderBlock(padding, RenderStyle(Color::Gray)));
         const int x = static_cast<int>(padding.size());
         if (x < size.w)
-            result.setBlock({x, 0}, RenderBlock(significant, RenderStyle(Color::White)));
+            result.setBlock(
+                {x, 0}, RenderBlock(significant, RenderStyle(Color::White)));
         return result;
     }
 

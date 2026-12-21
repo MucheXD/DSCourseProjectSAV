@@ -22,7 +22,8 @@ bool AReadyRunSort::sort(std::vector<SortElement>& data, std::size_t readyFirst,
                          std::stop_token token) {
     using Op = SortContext::Operation;
     if (readyFirst >= readyLast || readyLast > data.size())
-        throw std::out_of_range("ready interval must be non-empty and in range");
+        throw std::out_of_range(
+            "ready interval must be non-empty and in range");
     for (auto i = readyFirst + 1; i < readyLast; ++i)
         if (static_cast<int>(data[i - 1]) > static_cast<int>(data[i]))
             throw std::invalid_argument("ready interval must be sorted");
@@ -32,7 +33,8 @@ bool AReadyRunSort::sort(std::vector<SortElement>& data, std::size_t readyFirst,
     pending.reserve(data.size() - (readyLast - readyFirst));
     pending.insert(pending.end(), data.begin(), data.begin() + readyFirst);
     pending.insert(pending.end(), data.begin() + readyLast, data.end());
-    context.record(Op::AuxiliaryBytes, pending.capacity() * sizeof(SortElement));
+    context.record(Op::AuxiliaryBytes,
+                   pending.capacity() * sizeof(SortElement));
     if (!pending.empty()) {
         AIntroSort sorter;
         sorter.setData(std::move(pending));
@@ -42,8 +44,6 @@ bool AReadyRunSort::sort(std::vector<SortElement>& data, std::size_t readyFirst,
         if (!completed) return false;
     }
 
-    // Binary-search the ready run's insertion boundary for every sorted pending
-    // item, then merge by those monotone boundaries into one output buffer.
     std::vector<std::size_t> boundaries;
     boundaries.reserve(pending.size());
     for (const auto& item : pending) {

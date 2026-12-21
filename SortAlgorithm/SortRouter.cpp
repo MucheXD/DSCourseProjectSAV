@@ -2,15 +2,15 @@
 
 #include <algorithm>
 #include <bit>
-#include <compare>
 #include <cmath>
+#include <compare>
 #include <cstdint>
 #include <memory>
 #include <utility>
 
-#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/AIntroSort.hpp"
 #include "AlgImpls/ANaturalMergeSort.hpp"
+#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
 
 namespace SortAlgorithm {
@@ -45,7 +45,8 @@ struct EqTable {
         return slots[pos];
     }
 
-    bool add(int value, std::size_t limit, SortContext& context, std::size_t i) {
+    bool add(int value, std::size_t limit, SortContext& context,
+             std::size_t i) {
         auto& entry = find(value, context, {i});
         if (!entry.count) {
             if (keys.size() == limit) return false;
@@ -63,8 +64,10 @@ void SortRouter::scan() {
     descendingRunEnds.clear();
     auto& f = features;
     f.n = data.size();
-    f.eqLimit = f.n < 2 ? 16 : std::max<std::size_t>(
-        16, static_cast<std::size_t>(f.n / std::log2(f.n)));
+    f.eqLimit = f.n < 2
+                    ? 16
+                    : std::max<std::size_t>(
+                          16, static_cast<std::size_t>(f.n / std::log2(f.n)));
     const auto retainedRunBytes =
         (ascendingRunEnds.capacity() + descendingRunEnds.capacity()) *
         sizeof(std::size_t);
@@ -72,7 +75,7 @@ void SortRouter::scan() {
     if (!f.n) return;
     EqTable table(std::min(f.n, f.eqLimit));
     auto bytes = table.slots.capacity() * sizeof(Entry) +
-                       table.keys.capacity() * sizeof(SortElement);
+                 table.keys.capacity() * sizeof(SortElement);
     context.record(Op::AuxiliaryBytes, bytes + retainedRunBytes);
     f.ascendingRuns = f.descendingRuns = f.equalRuns = 1;
     std::size_t up = 0, down = 0;
@@ -114,7 +117,8 @@ void SortRouter::scan() {
 
     // 单调输入的去重键已有序；其余只排序键，按序回查频数。
     if (f.longest == f.n) {
-        if (f.longestDescending) std::reverse(table.keys.begin(), table.keys.end());
+        if (f.longestDescending)
+            std::reverse(table.keys.begin(), table.keys.end());
     } else {
         AIntroSort intro;
         intro.setData(std::move(table.keys));
@@ -141,7 +145,7 @@ SortRouter::Route SortRouter::choose() const {
     if (f.n - f.longest < static_cast<std::size_t>(budget))
         return Route::Insertion;
     if (f.eqEnabled) return Route::Eq;
-    // r² < n without multiplication overflow or floating-point rounding.
+
     const auto few = [n = f.n](std::size_t r) {
         return n != 0 && (r == 0 || r <= (n - 1) / r);
     };
@@ -197,7 +201,8 @@ void SortRouter::sort() {
         }
         case Route::Insertion:
             AReadyRunSort::sort(data, f.longestStart,
-                                f.longestStart + f.longest, context, cancelToken);
+                                f.longestStart + f.longest, context,
+                                cancelToken);
             return;
         case Route::ThreeWayQuick:
             algorithm = std::make_unique<ATWQuickSort>();
@@ -210,11 +215,14 @@ void SortRouter::sort() {
             const auto retainedBytes =
                 (descending ? ascendingRunEnds : descendingRunEnds).capacity() *
                 sizeof(std::size_t);
-            natural.run(std::move(descending ? descendingRunEnds : ascendingRunEnds),
-                        context.isRecording(), cancelToken);
+            natural.run(
+                std::move(descending ? descendingRunEnds : ascendingRunEnds),
+                context.isRecording(), cancelToken);
             context.add(natural.getContext());
-            context.record(Op::AuxiliaryBytes,
-                           retainedBytes + natural.getContext().statistics().auxiliaryBytes);
+            context.record(
+                Op::AuxiliaryBytes,
+                retainedBytes +
+                    natural.getContext().statistics().auxiliaryBytes);
             data = natural.takeData();
             return;
         }

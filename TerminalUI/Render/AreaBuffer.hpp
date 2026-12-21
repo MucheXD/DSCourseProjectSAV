@@ -49,7 +49,6 @@ public:
     std::string Render() const;
     std::string Render(const std::vector<bool>& diff) const;
 
-    // Helpers used by layouts and widgets; clipping is relative to this area.
     bool fill(Pos pos, Size areaSize, const RenderBlock& block);
     void blit(const AreaBuffer& other, Pos dst);
 
@@ -59,14 +58,12 @@ private:
         int offset = 0;
     };
 
-    // Locate the block containing column pos.x on row pos.y.
     Cursor findBlock(Pos pos) const;
 
-    // Append columns [begin, end) of row y to an output sequence.
     void copyInterval(std::vector<RenderBlock>& out, int y, int begin,
                       int end) const;
     Size size;
-    // buf[y] holds the blocks of row y; their widths sum to size.w.
+
     std::vector<std::vector<RenderBlock>> buf;
 };
 

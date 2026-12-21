@@ -4,10 +4,10 @@
 #include <thread>
 
 #include "SortContext.hpp"
-#include "util/RandomGenerator.hpp"
 #include "Widgets/WList.hpp"
 #include "Widgets/WProgress.hpp"
 #include "Widgets/WSelector.hpp"
+#include "util/RandomGenerator.hpp"
 
 class RankMode : public TerminalUI::Layout {
 public:

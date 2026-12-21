@@ -1,5 +1,6 @@
 #pragma once
 #include <deque>
+
 #include "Layout.hpp"
 #include "WButton.hpp"
 
@@ -20,6 +21,7 @@ public:
         labels.clear();
         addChild(&header);
     }
+
 private:
     WButton header{""};
     std::deque<WLabel> labels;  // 追加时保持 Layout 中的指针有效。

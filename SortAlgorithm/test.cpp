@@ -3,11 +3,10 @@
 #include <future>
 #include <limits>
 #include <random>
-#include <stop_token>
 #include <stdexcept>
+#include <stop_token>
 #include <thread>
 
-#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/ABubbleSort.hpp"
 #include "AlgImpls/AHeapSort.hpp"
 #include "AlgImpls/AInsertionSort.hpp"
@@ -16,6 +15,7 @@
 #include "AlgImpls/ANaturalMergeSort.hpp"
 #include "AlgImpls/AQuickSort.hpp"
 #include "AlgImpls/ARadixSort.hpp"
+#include "AlgImpls/AReadyRunSort.hpp"
 #include "AlgImpls/ASelectionSort.hpp"
 #include "AlgImpls/AShellSort.hpp"
 #include "AlgImpls/ATWQuickSort.hpp"
@@ -198,8 +198,8 @@ int main() {
             base.getData() != std::vector<SortElement>{0, 1, 2})
             return 77;
     }
-    for (const auto& ends : std::vector<std::vector<std::size_t>>{
-             {0, 3}, {2, 2, 3}, {4}, {2}}) {
+    for (const auto& ends :
+         std::vector<std::vector<std::size_t>>{{0, 3}, {2, 2, 3}, {4}, {2}}) {
         natural.setData({2, 0, 1});
         try {
             natural.run(ends);
@@ -209,9 +209,9 @@ int main() {
     }
     for (bool descending : {false, true}) {
         ANaturalMergeSort child(descending);
-        const std::vector<SortElement> values = descending
-            ? std::vector<SortElement>{1, 0, 3, 2, 3}
-            : std::vector<SortElement>{2, 3, 0, 1, 0};
+        const std::vector<SortElement> values =
+            descending ? std::vector<SortElement>{1, 0, 3, 2, 3}
+                       : std::vector<SortElement>{2, 3, 0, 1, 0};
         auto expected = values;
         std::sort(expected.begin(), expected.end());
         child.setData(values);
@@ -231,15 +231,18 @@ int main() {
         for (bool recording : {false, true}) {
             router.setData(values);
             if (!router.analyze()) return 79;
-            const auto scanComparisons = router.getContext().statistics().comparisons;
+            const auto scanComparisons =
+                router.getContext().statistics().comparisons;
             ANaturalMergeSort child(descending);
             child.setData(values);
             if (!child.run(ends, recording) || !router.run(recording) ||
-                router.getDecision() != (descending ? SortRouter::Route::ReverseNatural
-                                                    : SortRouter::Route::Natural) ||
+                router.getDecision() != (descending
+                                             ? SortRouter::Route::ReverseNatural
+                                             : SortRouter::Route::Natural) ||
                 router.getData() != child.getData() ||
                 router.getContext().statistics().comparisons !=
-                    scanComparisons + child.getContext().statistics().comparisons)
+                    scanComparisons +
+                        child.getContext().statistics().comparisons)
                 return 80;
         }
     }
@@ -265,7 +268,8 @@ int main() {
     if (!check({4, 1, 2, 3, 3, 5, 0}, Route::Insertion) ||
         router.getFeatures().longestStart != 1 ||
         !check({0, 5, 4, 3, 2, 1, 6}, Route::Insertion) ||
-        !check({2, -1, -1, 3}, Route::Insertion)) return 21;
+        !check({2, -1, -1, 3}, Route::Insertion))
+        return 21;
     const auto& f = router.getFeatures();
     if (f.ascendingRuns != 2 || f.descendingRuns != 2 || f.equalRuns != 3 ||
         f.eq.size() != 3 || f.eq.front().value != -1 || f.eq.front().count != 2)
@@ -273,12 +277,16 @@ int main() {
     for (auto [n, limit] : {std::pair{512, 56}, std::pair{20000, 1399}}) {
         std::vector<SortElement> edge;
         for (int i = 0; i < n; ++i) edge.emplace_back(i % limit);
-        if (!check(edge, Route::Eq) || f.eq.size() != static_cast<std::size_t>(limit)) return 85;
+        if (!check(edge, Route::Eq) ||
+            f.eq.size() != static_cast<std::size_t>(limit))
+            return 85;
         edge.back() = SortElement{limit};
-        if (!check(edge, Route::Natural) || f.eqEnabled || !f.eq.empty()) return 86;
+        if (!check(edge, Route::Natural) || f.eqEnabled || !f.eq.empty())
+            return 86;
     }
     std::vector<SortElement> atLimit;
-    for (int i = 0; i < 3200; ++i) atLimit.emplace_back(((i * 13) % 32 - 16) * 256);
+    for (int i = 0; i < 3200; ++i)
+        atLimit.emplace_back(((i * 13) % 32 - 16) * 256);
     if (!check(atLimit, Route::Eq) || f.eq.size() != 32 ||
         router.getContext().statistics().maxFunctionDepth < 2)
         return 71;
@@ -301,18 +309,15 @@ int main() {
     }
     if (!check(blocks, Route::Natural) || f.eqEnabled) return 23;
     std::reverse(blocks.begin(), blocks.end());
-    if (!check(blocks, Route::ReverseNatural) ||
-        !check(repeats, Route::Eq) ||
-        !check(alternating, Route::Intro) ||
-        !check(almost, Route::Insertion))
+    if (!check(blocks, Route::ReverseNatural) || !check(repeats, Route::Eq) ||
+        !check(alternating, Route::Intro) || !check(almost, Route::Insertion))
         return 24;
-    // Eq takes precedence on both sides of the 40-run boundary.
+
     repeats.push_back(repeats.back());
     if (!check(repeats, Route::Eq)) return 81;
     std::vector<SortElement> boundaryRuns;
     for (int i = 0; i < 50; ++i) {
-        for (int repeat = 0; repeat < 2; ++repeat)
-            boundaryRuns.emplace_back(i);
+        for (int repeat = 0; repeat < 2; ++repeat) boundaryRuns.emplace_back(i);
         for (int repeat = 0; repeat < 2; ++repeat)
             boundaryRuns.emplace_back(99 - i);
     }
@@ -329,8 +334,7 @@ int main() {
         router.setData(almost);
         if (!router.run(true)) return 26;
         const auto& total = router.getContext();
-        if (total.stepCount() == 0 ||
-            total.statistics().writes == 0 ||
+        if (total.stepCount() == 0 || total.statistics().writes == 0 ||
             total.atStep(0).snapshot != almost ||
             total.atStep(total.stepCount() - 1).snapshot != router.getData())
             return 27;

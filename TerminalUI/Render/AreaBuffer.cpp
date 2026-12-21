@@ -162,8 +162,6 @@ bool AreaBuffer::fill(Pos pos, Size areaSize, const RenderBlock& block) {
     const int blockWidth = block.getWidth();
     if (blockWidth <= 0) return true;
 
-    // Build one block for the entire row. Never crop a wide character at the
-    // right edge; use styled spaces for the remaining columns instead.
     RenderBlock rowBlock;
     rowBlock.setStyle(block.getStyle());
     if (block.isSpace()) {
@@ -297,10 +295,9 @@ std::string AreaBuffer::Render(const std::vector<bool>& diff) const {
                 if (!active) {
                     // 视图可能已向外对齐到字符起点，光标需落在首字符上；
                     // 视图起点距块首为 view.columnOffset 列（不是 offset 之差）
-                    result +=
-                        "\033[" + std::to_string(y + 1) + ";" +
-                        std::to_string(x + view.columnOffset + 1) +
-                        "H\033[0m";
+                    result += "\033[" + std::to_string(y + 1) + ";" +
+                              std::to_string(x + view.columnOffset + 1) +
+                              "H\033[0m";
                     style = RenderStyle{};
                 }
                 result += view.Render(style);
